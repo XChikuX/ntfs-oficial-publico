@@ -1,7 +1,7 @@
 # CLAUDE.md
 
 Guidance for Claude Code sessions in this repo. The project's own rules are in
-[`docs/ARQUITETURA.md`](docs/ARQUITETURA.md) (Portuguese); read §1, §5 and §6 before changing anything.
+[`docs/ARQUITETURA.md`](docs/ARQUITETURA.md); read §1, §5 and §6 before changing anything.
 Doc index: [`docs/README.md`](docs/README.md).
 
 ## What this repo is
@@ -24,7 +24,7 @@ kext (a renamed osxfuse 3), the NTFS-3G driver with macOS patches, and a SwiftUI
 | `docs/modulos/metadados-e-nomes.md` | Design of patches 0007 (Finder metadata) and 0008 (SFM names) |
 | `terceiros/` | Submodules: `osxfuse` (archive/osxfuse-3), `ntfs-3g` (tuxera, pinned `7f0f841f`) |
 
-Conventions: docs and commit messages in Portuguese. Disk images and compiled binaries never go into git.
+Conventions: docs, comments and commit messages in English (file and folder names, identifiers and the "NTFS Oficial" brand stay in Portuguese). Disk images and compiled binaries never go into git.
 
 ## Hard rules (always)
 

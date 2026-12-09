@@ -1,13 +1,13 @@
 #!/bin/bash
-# Mede muitos arquivos pequenos num volume NTFS montado (sem sudo): copiar uma árvore, listar, procurar, ler e
-# apagar. Complementa o medir-velocidade.sh (arquivo grande): o Tuxera tem cache de blocos próprio (cbcio) e o
-# nosso modo raw não tem cache nenhum, então pastas cheias podem ser o ponto fraco (conferência de 18/10/2026).
+# Measures many small files on a mounted NTFS volume (no sudo): copy a tree, list, search, read and
+# delete. Complements medir-velocidade.sh (large file): Tuxera has its own block cache (cbcio) and our
+# raw mode has no cache at all, so full folders may be the weak point (check of 18/10/2026).
 #   bash scripts/medir-arquivos-pequenos.sh /Volumes/Filmes [quantidade_de_arquivos]
-# Cada etapa de leitura começa com o volume desmontado e montado de novo (sem cache da memória).
+# Each read step starts with the volume unmounted and mounted again (no memory cache).
 set -euo pipefail
 source "$(dirname "$0")/config.sh"
 
-PONTO="${1:?informe o ponto de montagem, ex.: /Volumes/Filmes}"
+PONTO="${1:?give the mount point, e.g.: /Volumes/Movies}"
 N="${2:-3000}"
 T="${BUILD}/teste"; ORIGEM="${T}/peq-${N}"; DESTINO="${PONTO}/_teste_pequenos_${NOME}"
 mkdir -p "${T}"
@@ -15,11 +15,11 @@ agora() { python3 -I -c 'import time; print(time.time())'; }
 tempo() { python3 -I -c "import sys; print(f'{float(sys.argv[2])-float(sys.argv[1]):6.1f} s')" "$1" "$2"; }
 
 DISCO="$(mount | awk -v p="${PONTO}" '$3==p {print $1}')"
-[ -n "${DISCO}" ] || { echo "ERRO: nada montado em ${PONTO}"; exit 1; }
+[ -n "${DISCO}" ] || { echo "ERROR: nothing mounted at ${PONTO}"; exit 1; }
 remontar() { diskutil unmount "${DISCO}" >/dev/null && diskutil mount "${DISCO}" >/dev/null; }
 echo "Volume: ${PONTO} (${DISCO}) — $(mount | grep " on ${PONTO} " | sed 's/.*(//;s/)//')"
 
-# Árvore de origem fixa (mesma semente): N arquivos de 1 a 64 KB em pastas de 100
+# Fixed source tree (same seed): N files of 1 to 64 KB in folders of 100
 [ -d "${ORIGEM}" ] || python3 -I - "${ORIGEM}" "${N}" <<'EOF'
 import os, random, sys
 raiz, n = sys.argv[1], int(sys.argv[2]); random.seed(18102026)
@@ -41,9 +41,9 @@ echo "Listar:   $(tempo "$t0" "$t1")"
 remontar
 t0="$(agora)"; tar cf - -C "${DESTINO}" . > /dev/null; t1="$(agora)"
 echo "Ler tudo: $(tempo "$t0" "$t1")"
-# Compara pelo nome normalizado (NFC): o volume devolve os nomes acentuados em NFD, como o macOS espera, e o
-# diff -r compara os nomes byte a byte (deu "diferente" com o conteúdo idêntico, 18/10/2026)
-python3 -I - "${ORIGEM}" "${DESTINO}" <<'EOF' && echo "Conteúdo: igual à origem" || echo "ERRO: conteúdo diferente da origem"
+# Compares by normalized name (NFC): the volume returns accented names in NFD, as macOS expects, and
+# diff -r compares names byte by byte (it said "different" with identical content, 18/10/2026)
+python3 -I - "${ORIGEM}" "${DESTINO}" <<'EOF' && echo "Content: same as the source" || echo "ERROR: content differs from the source"
 import os, sys, unicodedata
 def arvore(raiz):
     r = {}

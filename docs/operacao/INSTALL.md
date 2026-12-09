@@ -1,8 +1,5 @@
 # Installing NTFS Oficial on a Mac
 
-> Translated from the Portuguese guide [`../INSTALAR_EM_OUTRO_MAC.md`](../INSTALAR_EM_OUTRO_MAC.md) on 19/10/2026. If the two
-> differ, the Portuguese one is the reference. Español: [`../es/INSTALAR.md`](../es/INSTALAR.md).
-
 For Macs with Apple silicon (M1, M2, M3, M4… all the same) and Intel Macs. For a Hackintosh, see
 [`HACKINTOSH.md`](HACKINTOSH.md).
 
@@ -11,8 +8,8 @@ Tested end to end with 0.2.1 (19/10/2026, the same package) on an Apple-silicon 
 tested on a real Intel Mac or on macOS 14 and 15.
 
 > **Use 0.2.1 or newer if you are not on macOS 27.** The 0.2.0 kext required the macOS 27 kernel and was rejected on
-> every other version, without asking for approval; NTFS drives disappeared from the Finder. Details (in Portuguese):
-> [`../../correcoes/2026-10-19_kext-so-carregava-no-macos-27.md`](../../correcoes/2026-10-19_kext-so-carregava-no-macos-27.md).
+> every other version, without asking for approval; NTFS drives disappeared from the Finder. Details:
+> [`../correcoes/2026-10-19_kext-so-carregava-no-macos-27.md`](../correcoes/2026-10-19_kext-so-carregava-no-macos-27.md).
 
 ## Why the Mac needs some preparation
 

@@ -1,6 +1,6 @@
 // swift-tools-version:5.9
-// Pacote do app NTFS Oficial: o Motor (sem tela, testável) e o app SwiftUI.
-// Sem dependências externas e sem recursos (os textos ficam em código: Shared/Texto.swift).
+// NTFS Oficial app package: the Motor (no UI, testable) and the SwiftUI app.
+// No external dependencies and no resources (the strings live in code: Shared/Texto.swift).
 import PackageDescription
 
 let package = Package(

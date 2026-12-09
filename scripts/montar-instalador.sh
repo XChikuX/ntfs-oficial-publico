@@ -1,12 +1,12 @@
 #!/bin/bash
-# Gera o instalador build/out/NTFS-Oficial-<VERSAO>.pkg para instalar em outro Mac.
-# Só ferramentas do macOS (pkgbuild + productbuild). Não instala nada e não assina (não há certificado):
-# no Mac de destino o macOS avisa que o instalador não é de um desenvolvedor identificado.
-# Antes: bash scripts/compilar.sh && bash scripts/montar-pacote.sh && bash scripts/montar-app.sh
+# Generates the installer build/out/NTFS-Oficial-<VERSAO>.pkg to install on another Mac.
+# Only macOS tools (pkgbuild + productbuild). Installs nothing and does not sign (there is no certificate):
+# on the target Mac macOS warns that the installer is not from an identified developer.
+# Before: bash scripts/compilar.sh && bash scripts/montar-pacote.sh && bash scripts/montar-app.sh
 set -euo pipefail
 source "$(dirname "$0")/config.sh"
 
-ID_RECIBO="${IDENTIFICADOR}.pacote"   # o desinstalar-ntfs-oficial.command usa o mesmo valor (pkgutil --forget)
+ID_RECIBO="${IDENTIFICADOR}.pacote"   # desinstalar-ntfs-oficial.command uses the same value (pkgutil --forget)
 SERVICO="${IDENTIFICADOR}.desmontar"
 APP="${SAIDA}/NTFS Oficial.app"
 PACOTE="${SAIDA}/${NOME}.fs"
@@ -14,10 +14,10 @@ TRABALHO="${BUILD}/instalador"
 RAIZ_PKG="${TRABALHO}/raiz"
 DESTINO="${SAIDA}/NTFS-Oficial-${VERSAO}.pkg"
 
-[ -d "${PACOTE}" ] || { echo "ERRO: falta ${PACOTE} (bash scripts/montar-pacote.sh)"; exit 1; }
-[ -d "${APP}" ] || { echo "ERRO: falta ${APP} (bash scripts/montar-app.sh)"; exit 1; }
+[ -d "${PACOTE}" ] || { echo "ERROR: missing ${PACOTE} (bash scripts/montar-pacote.sh)"; exit 1; }
+[ -d "${APP}" ] || { echo "ERROR: missing ${APP} (bash scripts/montar-app.sh)"; exit 1; }
 
-echo "==> Montando a raiz do instalador em ${RAIZ_PKG}"
+echo "==> Assembling the installer root in ${RAIZ_PKG}"
 rm -rf "${TRABALHO}"
 mkdir -p "${RAIZ_PKG}/Library/Filesystems" "${RAIZ_PKG}/Library/LaunchDaemons" "${RAIZ_PKG}/Applications" \
          "${TRABALHO}/scripts" "${TRABALHO}/recursos"
@@ -29,8 +29,8 @@ cp "${RAIZ}/pacote/instalador/preinstall" "${RAIZ}/pacote/instalador/postinstall
 chmod 755 "${TRABALHO}/scripts/"*
 cp "${RAIZ}/pacote/instalador/boas-vindas.html" "${RAIZ}/pacote/instalador/conclusao.html" "${TRABALHO}/recursos/"
 
-# Sem "relocável" (o app sempre vai para /Applications, mesmo que exista outra cópia em outro lugar) e sem
-# checagem de versão (reinstalar a mesma versão, ou voltar a uma anterior, também troca os arquivos)
+# Without "relocatable" (the app always goes to /Applications, even if another copy exists elsewhere) and without
+# a version check (reinstalling the same version, or going back to an earlier one, also replaces the files)
 echo "==> pkgbuild"
 pkgbuild --analyze --root "${RAIZ_PKG}" "${TRABALHO}/componentes.plist" >/dev/null
 PB=/usr/libexec/PlistBuddy
@@ -62,7 +62,7 @@ cat > "${TRABALHO}/distribution.xml" <<XML
     <choices-outline>
         <line choice="padrao"/>
     </choices-outline>
-    <choice id="padrao" title="NTFS Oficial" description="Driver NTFS, serviço de desmontagem e aplicativo.">
+    <choice id="padrao" title="NTFS Oficial" description="NTFS driver, unmount service and app.">
         <pkg-ref id="${ID_RECIBO}"/>
     </choice>
     <pkg-ref id="${ID_RECIBO}" version="${VERSAO}" onConclusion="none">${NOME}-componente.pkg</pkg-ref>

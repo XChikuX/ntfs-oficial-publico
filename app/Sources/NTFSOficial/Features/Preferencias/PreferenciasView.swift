@@ -2,11 +2,10 @@ import SwiftUI
 import ServiceManagement
 import NTFSOficialMotor
 
-/// Ajustes: lateral com as seções (clicar rola até o cartão) e, embaixo, o rodapé fixo com Cancelar / Aplicar.
-/// As do driver são gravadas no plist com uma senha só (Aplicar); idioma e abrir no login valem na hora.
+/// Settings: sidebar with the sections (clicking scrolls to the card) and, below, the fixed footer with Cancel / Apply.
+/// The driver ones are written to the plist with a single password (Apply); open at login applies immediately.
 struct PreferenciasView: View {
     @ObservedObject var estado: EstadoApp
-    @ObservedObject private var idioma = Idioma.shared
     @State private var rascunho = PreferenciasDriver.ler()
     @State private var abrirNoLogin = SMAppService.mainApp.status == .enabled
     @State private var aplicando = false
@@ -36,8 +35,8 @@ struct PreferenciasView: View {
                     rodape
                 }
             }
-            // O macOS mantém a tela dos Ajustes viva entre aberturas (o onAppear não roda de novo): ao fechar a
-            // janela, volta ao topo e descarta o que não foi aplicado. Sem isto ela reabria rolada no meio.
+            // macOS keeps the Settings screen alive between openings (onAppear does not run again): on closing the
+            // window, it goes back to the top and discards what was not applied. Without this it reopened scrolled to the middle.
             .onReceive(NotificationCenter.default.publisher(for: NSWindow.willCloseNotification)) { aviso in
                 guard let janela = aviso.object as? NSWindow,
                       janela.identifier?.rawValue.contains(Config.idJanelaAjustesSistema) == true else { return }
@@ -54,7 +53,7 @@ struct PreferenciasView: View {
         }
     }
 
-    /// Âncora do título; "Geral" rola até aqui para o título não ficar cortado.
+    /// Title anchor; "General" scrolls here so the title does not get cut off.
     private static let topo = "topo"
 
     // MARK: - Lateral
@@ -91,7 +90,7 @@ struct PreferenciasView: View {
         .background(Color.primary.opacity(0.04))
     }
 
-    // MARK: - Conteúdo
+    // MARK: - Content
 
     private var titulo: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -102,14 +101,6 @@ struct PreferenciasView: View {
 
     private var cartaoGeral: some View {
         CartaoAjuste(icone: SecaoAjustes.geral.icone, titulo: Texto.t(.ajGeral), subtitulo: Texto.t(.ajGeralSub)) {
-            LinhaAjuste(Texto.t(.prefIdioma), descricao: Texto.t(.ajIdiomaDesc)) {
-                Picker("", selection: $idioma.codigo) {
-                    Text("Português (Brasil)").tag(Idioma.ptBR)
-                    Text("English").tag(Idioma.en)
-                }
-                .labelsHidden().fixedSize()
-            }
-            Divider().padding(.leading, 16)
             LinhaAjuste(Texto.t(.prefLogin), descricao: Texto.t(.ajLoginDesc)) {
                 Toggle("", isOn: Binding(get: { abrirNoLogin }, set: mudarLogin))
                     .labelsHidden().toggleStyle(.switch)
@@ -173,7 +164,7 @@ struct PreferenciasView: View {
         }
     }
 
-    // MARK: - Rodapé fixo
+    // MARK: - Fixed footer
 
     private var rodape: some View {
         HStack(spacing: 12) {
@@ -194,7 +185,7 @@ struct PreferenciasView: View {
         .background(.bar)
     }
 
-    // MARK: - Ações (mesma lógica de antes)
+    // MARK: - Actions (same logic as before)
 
     private func aplicar() {
         aplicando = true

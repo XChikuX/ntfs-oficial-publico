@@ -6,9 +6,9 @@
  int32_t  fuse_tickets_current        = 0;                                  // r
 -uint32_t fuse_userkernel_bufsize     = FUSE_DEFAULT_USERKERNEL_BUFSIZE;    // rw
 +/*
-+ * ntfsoficial: no arm64 o PAGE_SIZE do kernel não é constante de compilação
-+ * (depende de PAGE_SHIFT_CONST), então o valor padrão é definido em
-+ * fuse_sysctl_start(). O Tuxera grava um valor fixo de 16 MiB (visto com o REA).
++ * ntfsoficial: on arm64 the kernel's PAGE_SIZE is not a compile-time constant
++ * (it depends on PAGE_SHIFT_CONST), so the default value is set in
++ * fuse_sysctl_start(). Tuxera writes a fixed 16 MiB value (seen with REA).
 + */
 +uint32_t fuse_userkernel_bufsize     = 0;                                  // rw
  int32_t  fuse_vnodes_current         = 0;                                  // r

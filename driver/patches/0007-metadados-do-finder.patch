@@ -11,15 +11,15 @@
 -	int res = 0;
 +#if defined(__APPLE__) || defined(__DARWIN__)
 +/*
-+ * ntfsoficial: extensões do macOS na API de baixo nível (o bloco "Unfinished" do NTFS-3G era da API de alto nível
-+ * e nunca compilava). O driver do Tuxera tem as mesmas (REA: FUN_10000e758 getxtimes, FUN_10000e630 setvolname).
++ * ntfsoficial: macOS extensions in the low-level API (NTFS-3G's "Unfinished" block was for the high-level API
++ * and never compiled). Tuxera's driver has the same ones (REA: FUN_10000e758 getxtimes, FUN_10000e630 setvolname).
 + */
 +
 +/*
-+ * ntfsoficial: getxtimes devolve a data de criação NTFS (creation_time do $STANDARD_INFORMATION) e a de backup.
-+ * O Tuxera guarda a data de backup no stream AFP_AfpInfo (offset 12, época 2000); aqui devolvemos 0
-+ * (= "nunca feito backup", o que o macOS assume quando não há valor) porque o NTFS não tem esse campo e criar o
-+ * stream AFP_AfpInfo só para isso poluiria o arquivo. Ver ntfs_fuse_setxtimes_flags().
++ * ntfsoficial: getxtimes returns the NTFS creation date (creation_time of $STANDARD_INFORMATION) and the backup date.
++ * Tuxera keeps the backup date in the AFP_AfpInfo stream (offset 12, 2000 epoch); here we return 0
++ * (= "never backed up", what macOS assumes when there is no value) because NTFS has no such field and creating the
++ * AFP_AfpInfo stream just for that would clutter the file. See ntfs_fuse_setxtimes_flags().
 + */
 +static void ntfs_macfuse_getxtimes(fuse_req_t req, fuse_ino_t ino,
 +			struct fuse_file_info *fi __attribute__((unused)))
@@ -65,10 +65,10 @@
  
 -int ntfs_macfuse_setcrtime(const char *path, const struct timespec *tv)
 +/*
-+ * ntfsoficial: setvolname renomeia o rótulo do volume ($VOLUME_NAME). Como no Tuxera: recusa nome com mais de
-+ * 128 caracteres UTF-16 (ENAMETOOLONG) e, se o volume está montado só leitura, EROFS (a checagem de leitura
-+ * vem antes de converter, para não gastar trabalho; a libntfs-3g também recusa). O nome chega em UTF-8 e passa
-+ * pela mesma conversão (e normalização NFC) dos nomes de arquivo.
++ * ntfsoficial: setvolname renames the volume label ($VOLUME_NAME). As in Tuxera: it refuses a name longer than
++ * 128 UTF-16 characters (ENAMETOOLONG) and, if the volume is mounted read-only, EROFS (the read-only check
++ * comes before converting, to avoid wasted work; libntfs-3g also refuses). The name arrives in UTF-8 and goes through
++ * the same conversion (and NFC normalization) as file names.
 + */
 +static void ntfs_macfuse_setvolname(fuse_req_t req, const char *name)
  {
@@ -155,9 +155,9 @@
  {
  #if defined(__APPLE__) || defined(__DARWIN__)
 +	/*
-+	 * ntfsoficial: o kext só pergunta datas de criação/backup (getxtimes) e só oferece renomear o volume se o
-+	 * daemon sinaliza no INIT (osxfuse kext, fuse_internal.c: FUSE_XTIMES e FUSE_VOL_RENAME do fuse_init_out).
-+	 * A libfuse já liga FUSE_CAP_XTIMES e FUSE_CAP_VOL_RENAME quando as operações existem; aqui fica explícito.
++	 * ntfsoficial: the kext only asks for creation/backup dates (getxtimes) and only offers renaming the volume if the
++	 * daemon signals it in INIT (osxfuse kext, fuse_internal.c: FUSE_XTIMES and FUSE_VOL_RENAME of fuse_init_out).
++	 * libfuse already turns on FUSE_CAP_XTIMES and FUSE_CAP_VOL_RENAME when the operations exist; here it is made explicit.
 +	 */
  	FUSE_ENABLE_XTIMES(conn);
 +	FUSE_ENABLE_SETVOLNAME(conn);
@@ -171,16 +171,16 @@
 +
 +#if defined(__APPLE__) || defined(__DARWIN__)
 +/*
-+ * ntfsoficial: metadados do Finder a partir dos atributos NTFS, como o driver do Tuxera (REA: FUN_10000a758,
-+ * trecho que preenche st_flags e a data de criação):
-+ *   HIDDEN   -> UF_HIDDEN (o Finder esconde o arquivo)
-+ *   READONLY -> UF_IMMUTABLE (o macOS recusa apagar/gravar, como o Windows faz com somente leitura)
-+ *   sem ARCHIVE (e não diretório) -> SF_ARCHIVED (já houve backup)
-+ *   data de criação NTFS -> st_birthtime
-+ * Só para arquivos de usuário (registro MFT >= 16): os arquivos de sistema ($MFT, $Boot, a raiz...) não ganham flags.
-+ * DIVERGÊNCIA do Tuxera: UF_IMMUTABLE só em arquivo comum, nunca em diretório nem em link simbólico. O Windows usa
-+ * READONLY em pastas só para marcar "pasta personalizada" (desktop.ini) e não impede gravar nelas; com
-+ * UF_IMMUTABLE o macOS passaria a recusar criar arquivos dentro da pasta.
++ * ntfsoficial: Finder metadata from the NTFS attributes, like Tuxera's driver (REA: FUN_10000a758,
++ * the part that fills st_flags and the creation date):
++ *   HIDDEN   -> UF_HIDDEN (the Finder hides the file)
++ *   READONLY -> UF_IMMUTABLE (macOS refuses to delete/write, as Windows does with read-only)
++ *   no ARCHIVE (and not a directory) -> SF_ARCHIVED (already backed up)
++ *   NTFS creation date -> st_birthtime
++ * Only for user files (MFT record >= 16): system files ($MFT, $Boot, the root...) get no flags.
++ * DIVERGENCE from Tuxera: UF_IMMUTABLE only on a regular file, never on a directory or a symlink. Windows uses
++ * READONLY on folders only to mark a "customized folder" (desktop.ini) and it does not stop writing to them; with
++ * UF_IMMUTABLE macOS would start refusing to create files inside the folder.
 + */
 +static void ntfs_fuse_getstat_finder(ntfs_inode *ni, struct stat *stbuf)
 +{
@@ -219,8 +219,8 @@
 -static void ntfs_fuse_setattr(fuse_req_t req, fuse_ino_t ino, struct stat *attr,
 -			 int to_set, struct fuse_file_info *fi __attribute__((unused)))
 +/*
-+ * ntfsoficial: o corpo do setattr virou esta função, que devolve o resultado em vez de responder ao kext, para
-+ * o setattr_x (macOS) reaproveitá-lo para modo/dono/tamanho/atime/mtime.
++ * ntfsoficial: the body of setattr became this function, which returns the result instead of replying to the kext, so
++ * setattr_x (macOS) can reuse it for mode/owner/size/atime/mtime.
 + */
 +static int ntfs_fuse_setattr_core(fuse_req_t req, fuse_ino_t ino, struct stat *attr,
 +			 int to_set, struct fuse_file_info *fi __attribute__((unused)),
@@ -251,17 +251,17 @@
  
 +#if defined(__APPLE__) || defined(__DARWIN__)
 +/*
-+ * ntfsoficial: datas de criação/mudança/backup e flags (chflags) do macOS -> atributos NTFS, como o setattr_x do
-+ * Tuxera (REA: FUN_10000e910). Mapa dos flags:
++ * ntfsoficial: macOS creation/change/backup dates and flags (chflags) -> NTFS attributes, like Tuxera's
++ * setattr_x (REA: FUN_10000e910). Flag map:
 + *   UF_HIDDEN                  <-> FILE_ATTR_HIDDEN
-+ *   UF_IMMUTABLE/SF_IMMUTABLE  <-> FILE_ATTR_READONLY (só arquivo comum; diretório e link ficam como estão, ver
++ *   UF_IMMUTABLE/SF_IMMUTABLE  <-> FILE_ATTR_READONLY (regular file only; directories and links stay as they are, see
 + *                                  ntfs_fuse_getstat_finder)
-+ *   SF_ARCHIVED                <-> ausência de FILE_ATTR_ARCHIVE (só fora de diretório)
-+ * Outros bits (UF_NODUMP, UF_OPAQUE...) não têm equivalente no NTFS e são ignorados; o Tuxera ignora o pedido
-+ * inteiro se vier um bit desconhecido, aqui os bits conhecidos são aplicados.
-+ * Data de backup: não há campo no NTFS (o Tuxera usa o stream AFP_AfpInfo); o pedido é aceito e descartado, e o
-+ * getxtimes devolve 0.
-+ * Registros de sistema (MFT < 16) não são alterados.
++ *   SF_ARCHIVED                <-> absence of FILE_ATTR_ARCHIVE (outside directories only)
++ * Other bits (UF_NODUMP, UF_OPAQUE...) have no NTFS equivalent and are ignored; Tuxera ignores the whole
++ * request if an unknown bit comes in, here the known bits are applied.
++ * Backup date: there is no NTFS field (Tuxera uses the AFP_AfpInfo stream); the request is accepted and discarded, and
++ * getxtimes returns 0.
++ * System records (MFT < 16) are not changed.
 + */
 +static int ntfs_fuse_setxtimes_flags(fuse_req_t req, fuse_ino_t ino,
 +			struct setattr_x *ax, unsigned int to_set, struct stat *stbuf)
@@ -312,8 +312,8 @@
 +		if (!res && (to_set & FUSE_SET_ATTR_CRTIME))
 +			ni->creation_time = timespec2ntfs(ax->crtime);
 +		/*
-+		 * a mudança de metadados atualiza o ctime, a não ser que o chamador tenha dado um valor
-+		 * (aí o valor dele vale, e por isso é gravado depois)
++		 * a metadata change updates the ctime, unless the caller gave a value
++		 * (then theirs wins, which is why it is written afterwards)
 +		 */
 +		if (!res) {
 +			ntfs_fuse_update_times(ni, NTFS_UPDATE_CTIME);
@@ -374,7 +374,7 @@
 -#if 0 && (defined(__APPLE__) || defined(__DARWIN__)) /* Unfinished. */
 -	/* MacFUSE extensions. */
 +#if defined(__APPLE__) || defined(__DARWIN__)
-+	/* ntfsoficial: extensões do macOS (flags do Finder, datas de criação/backup, nome do volume) */
++	/* ntfsoficial: macOS extensions (Finder flags, creation/backup dates, volume name) */
  	.getxtimes	= ntfs_macfuse_getxtimes,
 -	.setcrtime	= ntfs_macfuse_setcrtime,
 -	.setbkuptime	= ntfs_macfuse_setbkuptime,

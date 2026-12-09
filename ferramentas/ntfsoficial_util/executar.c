@@ -1,14 +1,14 @@
 /*
- * Roda um programa auxiliar (driver, ntfs-3g.probe, ntfsls...) e devolve o código de saída.
+ * Runs a helper program (driver, ntfs-3g.probe, ntfsls...) and returns the exit code.
  *
- * A saída vai para um arquivo temporário, não para um pipe: o driver deixa um processo em segundo plano
- * (o daemon do FUSE) que herda a saída. Com pipe, quem lê esperaria esse processo terminar, ou seja,
- * até desmontar. O tuxera_ntfs_wait também não captura a saída do driver: faz fork + execvp e herda os
- * descritores (REA, docs/design/REFERENCIA_TUXERA.md seção 12).
+ * The output goes to a temporary file, not to a pipe: the driver leaves a background process
+ * (the FUSE daemon) that inherits the output. With a pipe, the reader would wait for that process to finish, that is,
+ * until unmount. tuxera_ntfs_wait does not capture the driver's output either: it does fork + execvp and inherits the
+ * descriptors (REA, docs/design/REFERENCIA_TUXERA.md section 12).
  *
- * executar_so_stdout: o stderr vai para /dev/null. Para quem usa a saída como dado (o rótulo do ntfslabel),
- * não como mensagem: o tuxera_ntfs.util faz a detecção com 2>/dev/null e só junta o stderr (2>&1) quando
- * roda de novo para o log (REA, _ainvoke_external).
+ * executar_so_stdout: stderr goes to /dev/null. For callers that use the output as data (ntfslabel's label),
+ * not as a message: tuxera_ntfs.util does detection with 2>/dev/null and only merges stderr (2>&1) when
+ * it runs again for the log (REA, _ainvoke_external).
  */
 #include "comum.h"
 
@@ -52,7 +52,7 @@ static int rodar(char *const argv[], char *saida, size_t tamanho, int segundos, 
         saida[0] = '\0';
         fd_saida = mkstemp(modelo);
         if (fd_saida < 0) return -1;
-        unlink(modelo);                      /* some sozinho quando ninguém mais usar */
+        unlink(modelo);                      /* disappears on its own once nobody uses it */
         posix_spawn_file_actions_adddup2(&acoes, fd_saida, STDOUT_FILENO);
         if (com_stderr) {
             posix_spawn_file_actions_adddup2(&acoes, fd_saida, STDERR_FILENO);
@@ -69,18 +69,18 @@ static int rodar(char *const argv[], char *saida, size_t tamanho, int segundos, 
     posix_spawn_file_actions_destroy(&acoes);
     if (r != 0) {
         if (fd_saida >= 0) close(fd_saida);
-        registro_erro("não consegui executar %s: %s", argv[0], strerror(r));
+        registro_erro("could not run %s: %s", argv[0], strerror(r));
         return -1;
     }
 
     int estado;
     if (segundos > 0) {
-        /* com limite de tempo: olha de 50 em 50 ms e mata o programa se passar do limite */
+        /* with a time limit: check every 50 ms and kill the program if it exceeds the limit */
         int esperado_ms = 0;
         pid_t quem;
         while ((quem = waitpid(pid, &estado, WNOHANG)) == 0) {
             if (esperado_ms >= segundos * 1000) {
-                registro_erro("%s passou de %d s, encerrando", argv[0], segundos);
+                registro_erro("%s exceeded %d s, terminating", argv[0], segundos);
                 kill(pid, SIGKILL);
                 waitpid(pid, &estado, 0);
                 if (fd_saida >= 0) close(fd_saida);

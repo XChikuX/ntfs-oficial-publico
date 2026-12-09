@@ -1,112 +1,109 @@
-# NTFS Oficial no Hackintosh (OpenCore)
+# NTFS Oficial on a Hackintosh (OpenCore)
 
-> English: [`en/HACKINTOSH.md`](en/HACKINTOSH.md) · Español: [`es/HACKINTOSH.md`](es/HACKINTOSH.md) (traduções de
-> 19/10/2026; se mudar este guia, mude as duas).
+19/10/2026. **Tested and working** on an Intel Hackintosh with 0.2.1 (see [Tested](#tested-19102026-021)). Use
+**0.2.1 or newer**: 0.2.0 only loaded the kext on macOS 27, and on every other version NTFS drives disappeared from the
+Finder (details:
+[`../correcoes/2026-10-19_kext-so-carregava-no-macos-27.md`](../correcoes/2026-10-19_kext-so-carregava-no-macos-27.md)).
 
-19/10/2026. **Testado e funcionando** num Hackintosh Intel com a 0.2.1 (ver [Testado](#testado-19102026-021)). Use a
-**0.2.1 ou mais nova**: a 0.2.0 só carregava o kext no macOS 27 e, nos outros, os discos NTFS sumiam do Finder
-([`correcoes/2026-10-19_kext-so-carregava-no-macos-27.md`](../correcoes/2026-10-19_kext-so-carregava-no-macos-27.md)).
+A Hackintosh uses the same universal `.pkg` as [`INSTALL.md`](INSTALL.md). The difference is how system protection is
+turned off: on a Hackintosh the OpenCore `config.plist` controls it, not `csrutil` (OpenCore rewrites the value on every
+boot, if configured to). Things marked ⚠️ are not tested yet.
 
-O Hackintosh usa o mesmo `.pkg` universal de [`INSTALAR_EM_OUTRO_MAC.md`](INSTALAR_EM_OUTRO_MAC.md). A diferença é como
-desligar a proteção do sistema: no Hackintosh quem manda nisso é o `config.plist` do OpenCore, não o `csrutil` (o
-OpenCore reescreve o valor a cada inicialização, se estiver configurado para isso). Marcado com ⚠️ o que ainda não foi
-testado.
-
-## Testado (19/10/2026, 0.2.1)
+## Tested (19/10/2026, 0.2.1)
 
 - **PC:** Intel `x86_64`, macOS 26.6.2 (kernel 25.6.0), OpenCore REL-107-2026-03-20, `csr-active-config` = `03080000`
-  (`csrutil status` → `Kext Signing: disabled`). `SecureBootModel` sem mudar.
-- **Pacote:** `NTFS-Oficial-0.2.1.pkg` da Release, SHA-256 `a08bc259991ba6be8a6672ceeb4630f342606d323af78c33574ead900ac51f0b`.
-- **Kext:** 0.1.1 carregado no boot (`kmutil showloaded`), sem o OpenCore recusar. Primeira vez do kext num processador Intel (num Mac Intel de verdade, ainda não).
-- **Discos:** os 4 discos internos do Windows montam sozinhos no boot pelo NTFS Oficial, com gravação e os nomes certos.
-  Aparecem como da pessoa (`ls -ln` → `501 20`; como root, `99 99`) e o `git` funciona neles.
-- **Disco marcado para o chkdsk** (`VOLUME_IS_DIRTY`, journal limpo): monta com gravação, como no Tuxera. A marca fica no
-  disco até rodar o chkdsk num Windows; o NTFS Oficial não a apaga.
-- **Instalar por cima de outra versão:** o macOS pediu para permitir o kext de novo. Até permitir e reiniciar, os discos
-  ficaram só leitura pelo NTFS da Apple (não somem).
-- ⚠️ Não testado: processador AMD, a opção B e macOS 14/15.
+  (`csrutil status` → `Kext Signing: disabled`). `SecureBootModel` left unchanged.
+- **Package:** `NTFS-Oficial-0.2.1.pkg` from the Release, SHA-256 `a08bc259991ba6be8a6672ceeb4630f342606d323af78c33574ead900ac51f0b`.
+- **Kext:** 0.1.1 loaded at boot (`kmutil showloaded`), OpenCore didn't block it. First run of the kext on an Intel
+  processor (not yet on a real Intel Mac).
+- **Drives:** the 4 internal Windows drives mount by themselves at boot through NTFS Oficial, read/write, with the right
+  names. They show up as owned by the user (`ls -ln` → `501 20`; as root, `99 99`) and `git` works on them.
+- **Drive flagged for chkdsk** (`VOLUME_IS_DIRTY`, clean journal): mounts read/write, as NTFS-3G does. The flag stays on
+  the drive until chkdsk runs on Windows; NTFS Oficial doesn't clear it.
+- **Installing over another version:** macOS asked to allow the kext again. Until allowed and restarted, the drives were
+  read-only through Apple's NTFS driver (they don't disappear).
+- ⚠️ Not tested: AMD processors, option B, macOS 14/15.
 
-## Antes de começar
+## Before you start
 
-- Anotar a versão do macOS e do OpenCore (`nvram 4D1FDA02-38C7-4A6A-9CC6-4BCCA8B30102:opencore-version`).
-- Processador Intel ou AMD: o kext é `x86_64` genérico e deve servir nos dois. ⚠️ AMD não testado.
-- Fazer **cópia da EFI** (pendrive) antes de mexer no `config.plist`.
-- Desinstalar ou desligar outros drivers NTFS (Tuxera, Paragon, macFUSE + ntfs-3g).
+- Write down your macOS and OpenCore versions (`nvram 4D1FDA02-38C7-4A6A-9CC6-4BCCA8B30102:opencore-version`).
+- Intel or AMD processor: the kext is generic `x86_64` and should work on both. ⚠️ AMD not tested.
+- **Back up your EFI** (USB stick) before touching `config.plist`.
+- Uninstall or turn off other NTFS drivers (Tuxera, Paragon, macFUSE + ntfs-3g).
 
-## Opção A (recomendada, testada): desligar a verificação de kext pelo config.plist
+## Option A (recommended, tested): turn off kext checking in config.plist
 
-No `EFI/OC/config.plist` (ProperTree ou OCAT):
+In `EFI/OC/config.plist` (ProperTree or OCAT):
 
-1. `NVRAM → Add → 7C436110-AB2A-4BBB-A880-FE41995C9F82 → csr-active-config` (tipo **Data**) = `03000000`
-   - `0x3` = kext sem assinatura da Apple (`0x1`) + sistema de arquivos sem restrição (`0x2`). É o mínimo para o
-     nosso kext. Se já houver outro valor que inclui o `0x1` (ex.: `03080000`, o do PC testado, ou `EF0F0000`), deixe
-     como está.
-2. `NVRAM → Delete → 7C436110-AB2A-4BBB-A880-FE41995C9F82` tem que conter `csr-active-config` (senão o valor
-   antigo da NVRAM continua valendo).
-3. Salvar, reiniciar, no menu do OpenCore escolher **Reset NVRAM** uma vez, e iniciar o macOS.
-4. Conferir: `csrutil status` deve mostrar `Kext Signing: disabled` (ou o SIP todo desligado).
-5. Seguir os passos 2 e 3 do [guia normal](INSTALAR_EM_OUTRO_MAC.md): liberar o Gatekeeper, instalar o `.pkg`,
-   permitir em Ajustes → Privacidade e Segurança e reiniciar.
-6. Só se o kext não carregar mesmo assim: `Misc → Security → SecureBootModel` = `Disabled` (o Secure Boot da Apple
-   recusa kext de terceiros fora do OpenCore). No PC testado não precisou.
+1. `NVRAM → Add → 7C436110-AB2A-4BBB-A880-FE41995C9F82 → csr-active-config` (type **Data**) = `03000000`
+   - `0x3` = kexts not signed by Apple (`0x1`) + unrestricted file system (`0x2`). That's the minimum for our kext.
+     If there's already a value that includes `0x1` (e.g. `03080000`, the one on the tested PC, or `EF0F0000`), leave
+     it as is.
+2. `NVRAM → Delete → 7C436110-AB2A-4BBB-A880-FE41995C9F82` must contain `csr-active-config` (otherwise the old NVRAM
+   value still applies).
+3. Save, restart, choose **Reset NVRAM** once in the OpenCore picker, and boot macOS.
+4. Check: `csrutil status` must show `Kext Signing: disabled` (or SIP fully disabled).
+5. Follow steps 2 and 3 of the [regular guide](INSTALL.md): allow Gatekeeper, install the `.pkg`, allow it in System
+   Settings → Privacy & Security, and restart.
+6. Only if the kext still doesn't load: `Misc → Security → SecureBootModel` = `Disabled` (Apple Secure Boot rejects
+   third-party kexts outside OpenCore). It wasn't needed on the tested PC.
 
-## Opção B (alternativa, ⚠️ não testada): o OpenCore injeta o kext
+## Option B (alternative, ⚠️ not tested): OpenCore injects the kext
 
-Funcionaria mesmo com o SIP ligado, porque o OpenCore coloca o kext no kernel antes do macOS iniciar.
+Should work even with SIP on, because OpenCore puts the kext in the kernel before macOS starts.
 
-1. Instalar o `.pkg` normalmente (o app, o detector e o serviço vêm dele).
-2. Copiar `/Library/Filesystems/ntfsoficial.fs/Contents/Extensions/ntfsoficial.kext` para `EFI/OC/Kexts/`.
-3. `Kernel → Add`, nova entrada: `BundlePath` = `ntfsoficial.kext`, `ExecutablePath` =
-   `Contents/MacOS/ntfsoficial`, `PlistPath` = `Contents/Info.plist`, `Arch` = `x86_64`, `MinKernel` = `23.0.0`
-   (macOS 14, o mínimo da 0.2.1), `Enabled` = `true`.
-4. Reiniciar.
+1. Install the `.pkg` normally (the app, the detector and the service come from it).
+2. Copy `/Library/Filesystems/ntfsoficial.fs/Contents/Extensions/ntfsoficial.kext` to `EFI/OC/Kexts/`.
+3. `Kernel → Add`, new entry: `BundlePath` = `ntfsoficial.kext`, `ExecutablePath` = `Contents/MacOS/ntfsoficial`,
+   `PlistPath` = `Contents/Info.plist`, `Arch` = `x86_64`, `MinKernel` = `23.0.0` (macOS 14, the 0.2.1 minimum),
+   `Enabled` = `true`.
+4. Restart.
 
-Pendência conhecida: quem carrega o kext normalmente é o `load_ntfsoficial`, que também liga
-`vfs.generic.ntfsoficial.tunables.allow_other=1` e o grupo admin (sem isso a montagem pelo Finder cai; ver
-[`../modulos/montagem-automatica.md`](../modulos/montagem-automatica.md)). Com o kext injetado, esse passo não roda
-sozinho depois de reiniciar. Para usar a opção B, precisa de um ajuste (ex.: o serviço do NTFS Oficial gravar os dois
-`sysctl` ao iniciar). Por isso a recomendada é a A.
+Known gap: the kext is normally loaded by `load_ntfsoficial`, which also sets
+`vfs.generic.ntfsoficial.tunables.allow_other=1` and the admin group (without them, mounting from the Finder fails).
+With the kext injected, that step doesn't run by itself after a restart. Option B needs an adjustment (e.g. the NTFS
+Oficial service setting both `sysctl` values at startup). That's why option A is the recommended one.
 
-## Atualizar o NTFS Oficial depois
+## Updating later
 
-- **Opção A:** instalar o `.pkg` novo. Se o arquivo do kext mudou (mesmo que só o `Info.plist`), o macOS pede para
-  permitir de novo e reiniciar; até lá, os discos ficam só leitura pelo NTFS da Apple.
-- **Opção B:** além do `.pkg`, trocar o `ntfsoficial.kext` na EFI.
+- **Option A:** install the new `.pkg`. If the kext file changed (even just its `Info.plist`), macOS asks you to allow it
+  again and restart; until then, drives stay read-only through Apple's NTFS driver.
+- **Option B:** besides the `.pkg`, replace `ntfsoficial.kext` in the EFI.
 
-## Problemas e dicas
+## Problems and tips
 
-| O que | Como |
+| What | How |
 |---|---|
-| Voltar a só leitura pelo NTFS da Apple, sem desinstalar | `sudo defaults write /Library/Preferences/com.danielmanske.ntfsoficial DisableDriver -int 1` e reiniciar. Para desfazer: `sudo defaults delete /Library/Preferences/com.danielmanske.ntfsoficial DisableDriver` |
-| Desinstalar | ver o [guia normal](INSTALAR_EM_OUTRO_MAC.md#desinstalar) |
-| Qual é qual disco | os números (`diskN`) mudam a cada reinício: identifique pelo nome (`diskutil list`) |
-| O kext carregou? | `kmutil showloaded --list-only \| grep ntfsoficial` e `csrutil status` |
-| O que o instalador fez | `cat /private/var/log/ntfsoficial-instalacao.log` (diz se falta permitir ou se o macOS é incompatível) |
-| Registro da detecção e da montagem | `/usr/bin/log show --last 15m --predicate 'subsystem == "com.danielmanske.ntfsoficial"'` (no zsh, `log` sozinho é um comando interno e não mostra nada) |
-| Disco ficou só leitura pela Apple | falta permitir o kext em Privacidade e Segurança + reiniciar; o registro mostra `kext não carregou (load_ntfsoficial = 1)` |
-| Reinicia sozinho quando outro Mac abre um disco NTFS dele pela rede (o relatório diz `What kind of a flag is this` e `smbd`) | até a 0.2.1 (kext 0.1.1); corrigido na 0.2.2 (kext 0.1.2). Enquanto estiver na 0.2.1, tire os discos NTFS das pastas compartilhadas (Ajustes → Geral → Compartilhamento → Compartilhamento de Arquivos) |
-| Tudo que usa um disco NTFS para de responder (Finder, FinderX, Spotlight, o app NTFS Oficial) e só volta reiniciando | até a 0.2.1: um programa foi encerrado enquanto esperava o disco e o kext entrou num laço. Corrigido na 0.2.2 (kext 0.1.2). Na 0.2.1, reinicie |
-| Depois de usar Desligar no Windows, os discos NTFS ficam só leitura e o app diz "Inicialização rápida do Windows" (até a 0.2.2 dizia, errado, "desconectado sem ejetar") | É a Inicialização rápida do Windows: o Desligar não fecha os discos de vez. Para vir ao macOS, use **Reiniciar** no Windows (não Desligar) e escolha o macOS no OpenCore. Para não acontecer mais: Prompt de Comando como administrador → `powercfg /h off`. Reiniciar o Mac não resolve |
+| Go back to read-only through Apple's NTFS driver, without uninstalling | `sudo defaults write /Library/Preferences/com.danielmanske.ntfsoficial DisableDriver -int 1` and restart. To undo: `sudo defaults delete /Library/Preferences/com.danielmanske.ntfsoficial DisableDriver` |
+| Uninstall | see the [regular guide](INSTALL.md#uninstall) |
+| Which drive is which | the numbers (`diskN`) change on every boot: identify drives by name (`diskutil list`) |
+| Is the kext loaded? | `kmutil showloaded --list-only \| grep ntfsoficial` and `csrutil status` |
+| What the installer did | `cat /private/var/log/ntfsoficial-instalacao.log` (says whether you still need to allow the kext or the macOS is incompatible) |
+| Detection and mount log | `/usr/bin/log show --last 15m --predicate 'subsystem == "com.danielmanske.ntfsoficial"'` (in zsh, plain `log` is a built-in and shows nothing) |
+| Drive became read-only through Apple's driver | the kext still needs to be allowed in Privacy & Security + restart; the log shows `kext did not load (load_ntfsoficial = 1)` |
+| Restarts by itself when another Mac opens one of its NTFS drives over the network (the report says `What kind of a flag is this` and `smbd`) | up to 0.2.1 (kext 0.1.1); fixed in 0.2.2 (kext 0.1.2). While on 0.2.1, remove the NTFS drives from the shared folders (System Settings → General → Sharing → File Sharing) |
+| Everything that uses an NTFS drive stops responding (Finder, FinderX, Spotlight, the NTFS Oficial app) and only a restart brings it back | up to 0.2.1: a program was quit while it was waiting for the drive and the kext got stuck in a loop. Fixed in 0.2.2 (kext 0.1.2). On 0.2.1, restart |
+| After using Shut down in Windows, the NTFS disks are read-only and the app says "Windows Fast Startup" (up to 0.2.2 it wrongly said "unplugged without ejecting") | It's Windows Fast Startup: Shut down doesn't fully close the disks. To go to macOS, use **Restart** in Windows (not Shut down) and pick macOS in OpenCore. To stop it for good: Command Prompt as administrator → `powercfg /h off`. Restarting the Mac doesn't help |
 
-## Compilar no Hackintosh (Intel)
+## Building on a Hackintosh (Intel)
 
-Funciona com o Xcode 26.5 e o Homebrew em `/usr/local` (`autoconf`, `automake`, `libtool`, `pkgconf`). O
-`compilar-usuario.sh` ignora o `libintl.h` do gettext do Homebrew (`ac_cv_header_libintl_h=no`), que quebrava o link do
-arm64. Para instalar, prefira o `.pkg` da Release: é o que foi testado.
+Works with Xcode 26.5 and Homebrew in `/usr/local` (`autoconf`, `automake`, `libtool`, `pkgconf`). `compilar-usuario.sh`
+ignores the gettext `libintl.h` from Homebrew (`ac_cv_header_libintl_h=no`), which broke the arm64 link. To install,
+prefer the `.pkg` from the Release: that's the one that was tested.
 
-## Histórico
+## History
 
-- **19/10/2026, 0.2.0: não funcionou.** O kext pedia o kernel do macOS 27 e era recusado antes de pedir permissão
-  (nada aparecia em Privacidade e Segurança); os discos NTFS sumiram do Finder e o nome deles virou o aviso
-  `WARNING: Dirty volume mount was forced…`. Corrigido na 0.2.1.
-- **19/10/2026, 0.2.1:** testada aqui e no Mac com chip Apple com o mesmo pacote, e publicada. Durante o teste, os discos
-  montados no boot ficavam em nome de `root`/`_windowserver` (o `git` recusava); corrigido antes de publicar (dono 99).
-- **20/10/2026, 0.2.1: kernel panic ao compartilhar.** Abrir pelo MacBook Air (Finder → Rede) uma pasta do Hackintosh
-  num disco NTFS fazia o Hackintosh reiniciar: o `smbd` abre os arquivos sem leitura nem escrita (`O_EVTONLY`) e o kext
-  dava panic. No outro sentido funcionava. Corrigido na 0.2.2 (kext 0.1.2), **testado aqui em 22/10/2026**: pelo
-  MacBook Air, os discos NTFS compartilhados abrem, navegam e copiam nos dois sentidos, sem reinício.
-- **20/10/2026, 0.2.1: disco travado.** O FinderX, o Spotlight e o app NTFS Oficial pararam em um dos discos NTFS: o
-  ajudante de espelhar telas dos Ajustes foi encerrado enquanto esperava o disco e o kext ficou girando com a trava
-  do pedido, sem deixar o driver trabalhar. Corrigido na 0.2.2 (kext 0.1.2). **Usado aqui até 22/10/2026** (inclusive
-  o Compartilhamento de Tela) sem travar disco.
-- 17/10/2026: guia escrito antes do primeiro teste.
+- **19/10/2026, 0.2.0: didn't work.** The kext required the macOS 27 kernel and was rejected before asking for
+  permission (nothing showed up in Privacy & Security); NTFS drives disappeared from the Finder and their name became
+  the warning `WARNING: Dirty volume mount was forced…`. Fixed in 0.2.1.
+- **19/10/2026, 0.2.1:** tested here and on an Apple-silicon Mac with the same package, and released. During testing,
+  drives mounted at boot were owned by `root`/`_windowserver` (`git` refused them); fixed before release (owner 99).
+- **20/10/2026, 0.2.1: kernel panic when sharing.** Opening a Hackintosh folder on an NTFS drive from the MacBook Air
+  (Finder → Network) made the Hackintosh restart: `smbd` opens the files with neither read nor write (`O_EVTONLY`)
+  and the kext panicked. The other direction worked. Fixed in 0.2.2 (kext 0.1.2), **tested here on 22/10/2026**:
+  from the MacBook Air, the shared NTFS drives open, browse and copy in both directions, with no restart.
+- **20/10/2026, 0.2.1: drive stuck.** FinderX, Spotlight and the NTFS Oficial app froze on one of the NTFS drives:
+  the display mirroring helper from System Settings was quit while it was waiting for the drive, and the kext kept
+  spinning with the request's lock, never letting the driver work. Fixed in 0.2.2 (kext 0.1.2). **Used here up to
+  22/10/2026** (Screen Sharing included) with no stuck drive.
+- 17/10/2026: guide written before the first test.

@@ -1,18 +1,18 @@
 #!/bin/bash
-# Monta o pacote ntfsoficial.fs em build/out/ (não instala nada; instalar: scripts/instalar.sh).
+# Assembles the ntfsoficial.fs package in build/out/ (installs nothing; to install: scripts/instalar.sh).
 #
-# Contents/Info.plist                          FSMediaTypes (detecção) + FSPersonalities (montagem)
+# Contents/Info.plist                          FSMediaTypes (detection) + FSPersonalities (mounting)
 # Contents/Extensions/ntfsoficial.kext         onde o load_ntfsoficial procura (patch 0003)
-# Contents/Resources/ntfsoficial.util          detecção (-p), chamado pelo macOS
-# Contents/Resources/mount_ntfsoficial         montagem, chamado pelo macOS (mesmo programa do .util)
-# Contents/Resources/newfs_ntfsoficial         formatar, chamado pelo Utilitário de Disco (mesmo programa do .util)
-# Contents/Resources/Support/                  desinstalador (.pkg), driver, ferramentas NTFS e os auxiliares do FUSE
+# Contents/Resources/ntfsoficial.util          detection (-p), called by macOS
+# Contents/Resources/mount_ntfsoficial         mounting, called by macOS (same program as the .util)
+# Contents/Resources/newfs_ntfsoficial         format, called by Disk Utility (same program as the .util)
+# Contents/Resources/Support/                  uninstaller (.pkg), driver, NTFS tools and the FUSE helpers
 #                                              (load_/mount_ntfsoficial, onde a libfuse procura)
 set -euo pipefail
 source "$(dirname "$0")/config.sh"
 
 KEXT="${SAIDA}/kext/Release/${NOME}.kext"
-[ -d "${KEXT}" ] && [ -x "${SAIDA}/bin/${NOME}.util" ] || { echo "ERRO: rode antes bash scripts/compilar.sh"; exit 1; }
+[ -d "${KEXT}" ] && [ -x "${SAIDA}/bin/${NOME}.util" ] || { echo "ERROR: run bash scripts/compilar.sh first"; exit 1; }
 
 PACOTE="${SAIDA}/${NOME}.fs"
 R="${PACOTE}/Contents/Resources"
@@ -27,14 +27,14 @@ for f in "${NOME}" load_${NOME} mount_${NOME} ntfs-3g.probe mkntfs ntfsfix ntfsl
     cp "${SAIDA}/bin/${f}" "${R}/Support/"
 done
 cp "${RAIZ}/pacote/desmontar-ao-desligar.sh" "${RAIZ}/pacote/desinstalar-ntfs-oficial.command" "${R}/Support/"
-# Licenças junto do programa distribuído (a do osxfuse, estilo BSD, exige o aviso de direitos na distribuição binária)
+# Licenses next to the distributed program (osxfuse's, BSD style, requires the copyright notice in binary distribution)
 mkdir -p "${R}/Licencas"
 cp "${TERCEIROS}/osxfuse/LICENSE.txt" "${R}/Licencas/osxfuse.txt"
 cp "${TERCEIROS}/ntfs-3g/COPYING" "${R}/Licencas/ntfs-3g-GPL-2.txt"
 cp "${TERCEIROS}/ntfs-3g/COPYING.LIB" "${R}/Licencas/libntfs-3g-LGPL-2.txt"
 
-# Um tipo de mídia do macOS -> o nosso detector, com prioridade (menor = consultado antes)
-midia() {  # midia <chave> <content hint ou vazio para disco inteiro> <ordem>
+# A macOS media type -> our detector, with priority (lower = asked first)
+midia() {  # midia <key> <content hint or empty for whole disk> <order>
     local propriedades
     if [ -n "$2" ]; then
         propriedades="<key>Content Hint</key><string>$2</string><key>Leaf</key><true/>"
@@ -78,7 +78,7 @@ $(midia Whole "" "${ORDEM_DISCO_INTEIRO}")
 		<dict>
 			<key>FSMountArguments</key><string></string>
 			<key>FSMountExecutable</key><string>mount_${NOME}</string>
-			<!-- Utilitário de Disco: mesmos valores do Tuxera (REA, Info.plist dele) -->
+			<!-- Disk Utility: same values as Tuxera (REA, its Info.plist) -->
 			<key>FSVerificationExecutable</key><string>${NOME}.util</string>
 			<key>FSVerificationArguments</key><string>-v</string>
 			<key>FSRepairExecutable</key><string>${NOME}.util</string>

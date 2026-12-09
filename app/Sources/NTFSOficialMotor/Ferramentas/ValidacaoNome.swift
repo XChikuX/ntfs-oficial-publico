@@ -11,8 +11,8 @@ public enum ProblemaNome: Equatable, Sendable {
     case precisaMaiusculaASCII
 }
 
-/// Validação do nome do volume (função pura). Regras do Tuxera Disk Manager (REA):
-/// NTFS até 128 caracteres; FAT/exFAT até 11 e sem " * / : < > ? \ |.
+/// Volume name validation (pure function). Rules from Tuxera Disk Manager (REA):
+/// NTFS up to 128 characters; FAT/exFAT up to 11 and without " * / : < > ? \ |.
 public enum ValidacaoNome {
     public static let proibidosFAT: Set<Character> = ["\"", "*", "/", ":", "<", ">", "?", "\\", "|"]
 
@@ -20,7 +20,7 @@ public enum ValidacaoNome {
         formato == .ntfs ? 128 : 11
     }
 
-    /// nil = nome válido.
+    /// nil = valid name.
     public static func validar(_ nome: String, formato: FormatoVolume) -> ProblemaNome? {
         if nome.isEmpty { return .vazio }
         if nome.count > maximo(formato) { return .muitoLongo(maximo: maximo(formato)) }

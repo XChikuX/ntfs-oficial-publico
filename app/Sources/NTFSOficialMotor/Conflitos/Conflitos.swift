@@ -6,7 +6,7 @@ public enum OutroDriver: String, CaseIterable, Sendable {
     case ntfs3gMacFUSE
 }
 
-/// Detecta outros drivers NTFS instalados. A raiz é parâmetro para testar com uma pasta temporária.
+/// Detects other installed NTFS drivers. The root is a parameter so it can be tested with a temporary folder.
 public enum Conflitos {
     public static func detectar(raiz: String = "/") -> [OutroDriver] {
         let fm = FileManager.default

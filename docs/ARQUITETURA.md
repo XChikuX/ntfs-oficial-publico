@@ -1,116 +1,115 @@
-# Arquitetura e padrões do NTFS Oficial
+# Architecture and standards of NTFS Oficial
 
-**Vale a partir de 17/10/2026 — estrutura aceita pelo Daniel em 17/10/2026 ("pode continuar até onde
-não precisar reiniciar").** Regra para qualquer
-pessoa ou IA (Claude, Kiro) que for criar ou mudar algo neste projeto. O Kiro lê o resumo em
-`.kiro/steering/arquitetura-projeto.md` (sempre ativo). Padrão geral de projetos do Daniel:
-`docs/ARQUITETURA.md` do projeto netogofans.
+**In force since 17/10/2026 — structure accepted by Daniel on 17/10/2026 ("you can continue as far as it does not
+need a restart").** Rules for any person or AI (Claude, Kiro) who is going to create or change something in this project. Kiro reads the summary in
+`.kiro/steering/arquitetura-projeto.md` (always on). Daniel's general project standard:
+`docs/ARQUITETURA.md` of the netogofans project.
 
-## 1. Antes de começar qualquer coisa
+## 1. Before starting anything
 
-1. **Explicar o plano e esperar aprovação** antes de mudança não trivial.
-2. **Ler o que já existe:** o índice [`docs/README.md`](README.md), o PRD e o design.
-3. **Nada de dependência pesada sem perguntar.**
-4. **Nunca testar em disco de verdade do Daniel** sem ele pedir: testes usam imagens de disco
-   criadas para isso, em pasta temporária.
-5. **Carregar ou descarregar o kext, mexer no Tuxera ou na segurança do Mac: só com o ok do Daniel.**
+1. **Explain the plan and wait for approval** before any non-trivial change.
+2. **Read what already exists:** the index [`docs/README.md`](README.md), the PRD and the design.
+3. **No heavy dependency without asking.**
+4. **Never test on one of Daniel's real disks** unless he asks: tests use disk images
+   created for that, in a temporary folder.
+5. **Loading or unloading the kext, touching Tuxera or the Mac's security: only with Daniel's ok.**
 
-## 2. O que é
+## 2. What it is
 
-- Leitura e gravação de NTFS no macOS, do jeito do Tuxera: **kext FUSE próprio + driver NTFS-3G +
-  integração com o macOS + app de menu**. Detalhes em [design/DESIGN_KEXT_PROPRIO.md](design/DESIGN_KEXT_PROPRIO.md).
-- Mac com chip Apple e Mac Intel (pacote universal), macOS 14+; o principal é o Mac do Daniel (chip Apple, macOS 27).
-  Hackintosh em [`operacao/HACKINTOSH.md`](operacao/HACKINTOSH.md). Sem servidor, sem conta, sem telemetria.
+- Read and write NTFS on macOS, the Tuxera way: **its own FUSE kext + NTFS-3G driver +
+  macOS integration + menu app**. Details in [design/DESIGN_KEXT_PROPRIO.md](design/DESIGN_KEXT_PROPRIO.md).
+- Macs with Apple silicon and Intel Macs (universal package), macOS 14+; the main one is Daniel's Mac (Apple silicon, macOS 27).
+  Hackintosh in [`operacao/HACKINTOSH.md`](operacao/HACKINTOSH.md). No server, no account, no telemetry.
 
-## 3. Código
+## 3. Code
 
-### 3.1 Estrutura: uma pasta por camada
+### 3.1 Structure: one folder per layer
 
-Não é a do padrão React (`src/features/<modulo>/`): o projeto é um kext em C, ferramentas de linha de
-comando em C e um app SwiftUI. Cada camada tem sua pasta e seu jeito de compilar.
+It is not the React standard (`src/features/<module>/`): the project is a kext in C, command-line
+tools in C and a SwiftUI app. Each layer has its own folder and its own way of building.
 
 ```
 ntfs-oficial/
-  terceiros/          código de terceiros como submódulos git, sem alteração direta
-    osxfuse/          osxfuse/osxfuse ramo archive/osxfuse-3 (headers common/) — BSD
+  terceiros/          third-party code as git submodules, no direct changes
+    osxfuse/          osxfuse/osxfuse branch archive/osxfuse-3 (common/ headers) — BSD
       kext/           osxfuse/kext — BSD
       support/        osxfuse/support (load_osxfuse, mount_osxfuse) — BSD
       fuse/           osxfuse/fuse (libfuse 2) — LGPL
     ntfs-3g/          tuxera/ntfs-3g — GPL-2
-  build/              cópia dos fontes com os patches + saída da compilação (fora do git)
-  kext/               nosso kext: patches sobre terceiros/osxfuse-kext + nome ntfsoficial
-  driver/             driver ntfsoficial (lowntfs-3g) + libfuse renomeada, ligada estática
-  ferramentas/        load_ntfsoficial, mount_ntfsoficial, ntfsoficial.util, daemon de desmontagem
-  pacote/             ntfsoficial.fs (Info.plist), LaunchDaemon, instalador e desinstalador
-  app/                pacote Swift do app de menu
-    Sources/NTFSOficialMotor/   discos (DiskArbitration), chamar as ferramentas, preferências
-    Sources/NTFSOficial/        app SwiftUI (App/, Features/<Tela>/, Shared/Config.swift)
+  build/              copy of the sources with the patches + build output (outside git)
+  kext/               our kext: patches over terceiros/osxfuse-kext + the ntfsoficial name
+  driver/             ntfsoficial driver (lowntfs-3g) + renamed libfuse, statically linked
+  ferramentas/        load_ntfsoficial, mount_ntfsoficial, ntfsoficial.util, unmount daemon
+  pacote/             ntfsoficial.fs (Info.plist), LaunchDaemon, installer and uninstaller
+  app/                Swift package of the menu app
+    Sources/NTFSOficialMotor/   disks (DiskArbitration), calling the tools, preferences
+    Sources/NTFSOficial/        SwiftUI app (App/, Features/<Screen>/, Shared/Config.swift)
     Tests/NTFSOficialMotorTests/
-  scripts/            compilar tudo, assinar, instalar, montar o .pkg, publicar, testes, medições
-    engenharia-reversa/   extrair e exportar os binários do Tuxera com o Ghidra (fora do público)
-  identidade/         marca (ícone, símbolos, logo, papel de parede) e telas-alvo — ver docs/design/DESIGN_SYSTEM.md
-  publico/            README, LICENSE e notas da versão do repositório público
+  scripts/            build everything, sign, install, assemble the .pkg, publish, tests, measurements
+    engenharia-reversa/   extract and export the Tuxera binaries with Ghidra (not in the public repo)
+  identidade/         brand (icon, symbols, logo, wallpaper) and target screens — see docs/design/DESIGN_SYSTEM.md
+  publico/            README, LICENSE and release notes of the public repository
   docs/
 ```
 
-- **Mudanças no código de terceiros** vão como arquivos de patch em `kext/patches/` e
-  `driver/patches/`, aplicados pelo `scripts/preparar-fontes.sh` numa cópia em `build/src`. Assim dá para
-  atualizar o código de origem e ver exatamente o que mudou. A **troca de nome** (osxfuse → ntfsoficial)
-  não é patch: é feita pelo mesmo script a partir de `scripts/config.sh`, e ele para com erro se a troca
-  não pegar. Macros do autoconf que faltam ficam em `driver/m4/`.
-- **Antes de decidir como uma peça deve funcionar, conferir no Tuxera com o REA** (descompilação pelo
-  Hopper, rodando o `rea` pelo Terminal.app) e citar a evidência no patch ou no documento.
-- **Nomes:** identificador `ntfsoficial`; pacotes `com.danielmanske.ntfsoficial.*`.
-- **Valores ajustáveis num lugar só:** `scripts/config.sh` (versão, nomes, caminhos de instalação),
-  lido pelos scripts e gerando as constantes de C; no app, `Shared/Config.swift`.
-- **A KPI do kext vem de `KPI_MINIMO` no `config.sh`, nunca do SDK** (patch `0006`; o `compilar-kext.sh` confere as 5
-  `OSBundleLibraries`). Muda junto com `MACOS_PKG_MINIMO` (mesmo macOS). A 0.2.0 saiu com a KPI do SDK 27 e só
-  carregava no macOS 27 (`correcoes/2026-10-19_kext-so-carregava-no-macos-27.md`).
-- Um arquivo por responsabilidade. Não criar pasta vazia.
+- **Changes to third-party code** go as patch files in `kext/patches/` and
+  `driver/patches/`, applied by `scripts/preparar-fontes.sh` to a copy in `build/src`. That way the upstream code can be
+  updated and you can see exactly what changed. The **rename** (osxfuse → ntfsoficial)
+  is not a patch: the same script does it from `scripts/config.sh`, and it stops with an error if the rename
+  does not take. Missing autoconf macros live in `driver/m4/`.
+- **Before deciding how a piece should work, check it against Tuxera with REA** (decompilation by
+  Hopper, running `rea` from Terminal.app) and cite the evidence in the patch or the document.
+- **Names:** identifier `ntfsoficial`; packages `com.danielmanske.ntfsoficial.*`.
+- **Adjustable values in one place:** `scripts/config.sh` (version, names, install paths),
+  read by the scripts and generating the C constants; in the app, `Shared/Config.swift`.
+- **The kext KPI comes from `KPI_MINIMO` in `config.sh`, never from the SDK** (patch `0006`; `compilar-kext.sh` checks all 5
+  `OSBundleLibraries`). It changes together with `MACOS_PKG_MINIMO` (same macOS). 0.2.0 shipped with the SDK 27 KPI and only
+  loaded on macOS 27 (`correcoes/2026-10-19_kext-so-carregava-no-macos-27.md`).
+- One file per responsibility. Do not create an empty folder.
 
-### 3.2 Compilar
+### 3.2 Building
 
-- Tudo: `bash scripts/compilar.sh` (prepara os fontes, compila o kext e a parte fora do kernel). Separado:
-  `scripts/compilar-kext.sh`, `scripts/compilar-usuario.sh`. Usa o Xcode e `autoconf automake libtool
-  pkg-config` (Homebrew). Saída em `build/out/`; nada é instalado nem carregado.
-- App: `swift build` / `swift test` dentro de `app/`; `bash scripts/montar-app.sh` monta o `NTFS Oficial.app`.
-- Tudo é **universal** (`scripts/config.sh`: `ARQUITETURAS_KEXT`, `ARQUITETURAS_USUARIO`): o kext compila uma
-  arquitetura por vez e junta com `lipo`; NTFS-3G e libfuse, uma cópia dos fontes por arquitetura.
-- Instalador para outros Macs: `bash scripts/montar-instalador.sh` → `build/out/NTFS-Oficial-<versão>.pkg`
-  (scripts em `pacote/instalador/`). Neste Mac, continuar usando `scripts/instalar.sh`, que mantém o kext já aprovado.
+- Everything: `bash scripts/compilar.sh` (prepares the sources, builds the kext and the part outside the kernel). Separately:
+  `scripts/compilar-kext.sh`, `scripts/compilar-usuario.sh`. Uses Xcode and `autoconf automake libtool
+  pkg-config` (Homebrew). Output in `build/out/`; nothing is installed or loaded.
+- App: `swift build` / `swift test` inside `app/`; `bash scripts/montar-app.sh` assembles `NTFS Oficial.app`.
+- Everything is **universal** (`scripts/config.sh`: `ARQUITETURAS_KEXT`, `ARQUITETURAS_USUARIO`): the kext builds one
+  architecture at a time and merges them with `lipo`; NTFS-3G and libfuse, one copy of the sources per architecture.
+- Installer for other Macs: `bash scripts/montar-instalador.sh` → `build/out/NTFS-Oficial-<version>.pkg`
+  (scripts in `pacote/instalador/`). On this Mac, keep using `scripts/instalar.sh`, which keeps the kext that is already approved.
 
-### 3.3 Repositórios
+### 3.3 Repositories
 
-- **Privado** `dmanske/ntfs-oficial`: tudo, inclusive a análise do Tuxera com o REA (`docs/design/`).
-- **Público** `dmanske/ntfs-oficial-publico`: gerado por `bash scripts/publicar.sh` a partir do commit atual,
-  sem `docs/design`, `docs/planos`, `docs/produto`, `.kiro` e os scripts do REA (lista `FORA_DO_PUBLICO` no
-  script). README e LICENSE (GPL-2.0) vêm de `publico/`. `--release` cria a Release com o `.pkg`.
-- Nunca editar o público direto: muda aqui, faz commit, roda o `publicar.sh`.
+- **Private** `dmanske/ntfs-oficial`: everything, including the Tuxera analysis with REA (`docs/design/`).
+- **Public** `dmanske/ntfs-oficial-publico`: generated by `bash scripts/publicar.sh` from the current commit,
+  without `docs/design`, `docs/planos`, `docs/produto`, `.kiro` and the REA scripts (`FORA_DO_PUBLICO` list in the
+  script). README and LICENSE (GPL-2.0) come from `publico/`. `--release` creates the Release with the `.pkg`.
+- Never edit the public one directly: change it here, commit, run `publicar.sh`.
 
-## 4. Documentação
+## 4. Documentation
 
-Tudo em `docs/`, índice em [`docs/README.md`](README.md).
+Everything in `docs/`, index in [`docs/README.md`](README.md).
 
-| Momento | Documento | Pasta |
+| When | Document | Folder |
 |---|---|---|
-| Antes de construir algo grande | Design: problema, decisões, alternativas | `docs/design/` |
-| Pendência ou plano para depois | Plano, com o que falta e a evidência | `docs/planos/` |
-| Depois de corrigir algo não trivial | Sintoma, causa, correção, como reverter | `docs/correcoes/` |
-| Funcionalidade pronta | Como funciona hoje | `docs/modulos/` |
-| Funcionalidade nova | Linha/seção no PRD | `docs/produto/PRD.md` |
-| Guia de operação (instalar, aprovar kext) | Passo a passo | `docs/operacao/` |
+| Before building something big | Design: problem, decisions, alternatives | `docs/design/` |
+| To-do or plan for later | Plan, with what is missing and the evidence | `docs/planos/` |
+| After fixing something non-trivial | Symptom, cause, fix, how to revert | `docs/correcoes/` |
+| Finished feature | How it works today | `docs/modulos/` |
+| New feature | Line/section in the PRD | `docs/produto/PRD.md` |
+| Operations guide (install, approve kext) | Step by step | `docs/operacao/` |
 
-- Análise pontual fica no chat. Nada de arquivos de "fase" ou "resumo final".
-- Documento velho vai para `docs/_arquivo/`, nunca é apagado.
+- One-off analysis stays in the chat. No "phase" or "final summary" files.
+- Old documents go to `docs/_arquivo/`, never deleted.
 
-## 5. Reiniciar o Mac
+## 5. Restarting the Mac
 
-Nada que exija reiniciar (carregar kext novo, aprovar extensão, mudar segurança) sem o Daniel avisar que
-pode. Combinado em 17/10/2026.
+Nothing that requires a restart (loading a new kext, approving an extension, changing security) unless Daniel says it is
+fine. Agreed on 17/10/2026.
 
 ## 6. Git
 
-- Repositório privado `dmanske/ntfs-oficial`. `main` é a versão estável.
-- `.kiro/steering/` vai para o git; o resto do `.kiro/` não.
-- Imagens de disco de teste e binários compilados nunca vão para o git.
-- Commit em português; push no mesmo dia.
+- Private repository `dmanske/ntfs-oficial`. `main` is the stable version.
+- `.kiro/steering/` goes to git; the rest of `.kiro/` does not.
+- Test disk images and compiled binaries never go to git.
+- Commits in English; push the same day.

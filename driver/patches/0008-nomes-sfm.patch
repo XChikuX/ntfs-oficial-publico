@@ -5,9 +5,9 @@
  extern int ntfs_mbstoucs(const char *ins, ntfschar **outs);
  
 +/*
-+ * ntfsoficial: versões "de nome de arquivo" das conversões, que aplicam a troca de caracteres do SFM (Services for
-+ * Macintosh: ":" <-> U+F022 etc.) quando a opção sfmconv está ligada. Usar só para NOMES de arquivo/pasta; destinos
-+ * de link simbólico, nomes de xattr e rótulo do volume continuam nas conversões comuns.
++ * ntfsoficial: "file name" versions of the conversions, which apply the SFM character swap (Services for
++ * Macintosh: ":" <-> U+F022 etc.) when the sfmconv option is on. Use only for file/folder NAMES; symlink targets,
++ * xattr names and the volume label stay on the plain conversions.
 + */
 +extern int ntfs_name_sfmconv(int ligado);
 +extern int ntfs_mbstoucs_name(const char *ins, ntfschar **outs);
@@ -64,16 +64,16 @@
 +}
 +
 +/*
-+ * ntfsoficial: troca de caracteres do SFM (Services for Macintosh), igual ao driver do Tuxera (REA: FUN_100046e80
-+ * Mac->disco e FUN_100046f50 disco->Mac). Os caracteres que o Windows não aceita em nomes (e o Mac usa) são
-+ * guardados no NTFS na área de uso privado U+F0xx:
++ * ntfsoficial: SFM (Services for Macintosh) character swap, same as Tuxera's driver (REA: FUN_100046e80
++ * Mac->disk and FUN_100046f50 disk->Mac). The characters Windows does not accept in names (and the Mac uses) are
++ * stored in NTFS in the private use area U+F0xx:
 + *   0x01..0x1F <-> U+F001..U+F01F     '"' <-> U+F020    '*' <-> U+F021    ':' <-> U+F022
 + *   '<' <-> U+F023   '>' <-> U+F024    '?' <-> U+F025    '\' <-> U+F026    '|' <-> U+F027
-+ *   U+F8FF (maçã da Apple) <-> U+F02A
-+ * A troca é simétrica (a mesma tabela nos dois sentidos). Além dela, só no sentido Mac->disco um nome que TERMINA em
-+ * '.' ou ' ' termina em U+F029 ou U+F028 (o Windows não aceita ponto/espaço no fim); no sentido disco->Mac,
-+ * U+F029/U+F028 no fim voltam a '.' e ' '. "." e ".." nunca são trocados.
-+ * Desligado por padrão (só com a opção sfmconv).
++ *   U+F8FF (Apple logo) <-> U+F02A
++ * The swap is symmetric (the same table both ways). Besides it, only in the Mac->disk direction a name that ENDS in
++ * '.' or ' ' ends in U+F029 or U+F028 (Windows does not accept a trailing dot/space); in the disk->Mac direction,
++ * a trailing U+F029/U+F028 goes back to '.' and ' '. "." and ".." are never swapped.
++ * Off by default (only with the sfmconv option).
 + */
 +static int sfmconv_ligado = 0;
 +
@@ -89,7 +89,7 @@
 +	{ 0x005c, 0xf026 }, { 0x007c, 0xf027 }, { 0xf8ff, 0xf02a }
 +};
 +
-+/* troca simétrica de um caractere (vale nos dois sentidos) */
++/* symmetric swap of one character (valid both ways) */
 +static u16 sfm_troca(u16 c)
 +{
 +	unsigned int i;
@@ -114,7 +114,7 @@
 +			 && le16_to_cpu(nome[1]) == '.');
 +}
 +
-+/* Mac -> disco, no lugar */
++/* Mac -> disk, in place */
 +static void sfm_para_disco(ntfschar *nome, int len)
 +{
 +	int i;
@@ -122,7 +122,7 @@
 +
 +	if (len <= 0 || sfm_nome_especial(nome, len))
 +		return;
-+	ultimo = le16_to_cpu(nome[len - 1]);	/* o ORIGINAL, antes da troca */
++	ultimo = le16_to_cpu(nome[len - 1]);	/* the ORIGINAL, before the swap */
 +	for (i = 0; i < len; i++)
 +		nome[i] = cpu_to_le16(sfm_troca(le16_to_cpu(nome[i])));
 +	if (ultimo == '.')
@@ -131,7 +131,7 @@
 +		nome[len - 1] = cpu_to_le16(0xf028);
  }
  
-+/* disco -> Mac, no lugar */
++/* disk -> Mac, in place */
 +static void sfm_para_mac(ntfschar *nome, int len)
 +{
 +	int i;
@@ -148,7 +148,7 @@
 +		nome[len - 1] = cpu_to_le16(' ');
 +}
 +
-+/* nome do Mac (UTF-8) -> nome NTFS (UTF-16), com a troca do SFM se ligada; mesma devolução de ntfs_mbstoucs() */
++/* Mac name (UTF-8) -> NTFS name (UTF-16), with the SFM swap if on; same return as ntfs_mbstoucs() */
 +int ntfs_mbstoucs_name(const char *ins, ntfschar **outs)
 +{
 +	int len;
@@ -159,7 +159,7 @@
 +	return len;
 +}
 +
-+/* nome NTFS (UTF-16) -> nome do Mac (UTF-8), com a troca do SFM se ligada; mesma devolução de ntfs_ucstombs() */
++/* NTFS name (UTF-16) -> Mac name (UTF-8), with the SFM swap if on; same return as ntfs_ucstombs() */
 +int ntfs_ucstombs_name(const ntfschar *ins, const int ins_len, char **outs,
 +		int outs_len)
 +{
@@ -174,7 +174,7 @@
 +		return -1;
 +	}
 +	memcpy(copia, ins, ins_len * sizeof(ntfschar));
-+	/* a conversão pára no primeiro NUL: a troca vale só até lá */
++	/* the conversion stops at the first NUL: the swap only applies up to there */
 +	for (len = 0; len < ins_len && copia[len]; len++)
 +		;
 +	sfm_para_mac(copia, len);
@@ -249,8 +249,8 @@
  #endif /* ENABLE_NFCONV */
  #endif /* defined(__APPLE__) || defined(__DARWIN__) */
 +			/*
-+			 * ntfsoficial: troca de caracteres do SFM nos nomes de arquivo (ver unistr.c). Fora do bloco
-+			 * do macOS porque a libntfs-3g a oferece em qualquer sistema; padrão: desligada.
++			 * ntfsoficial: SFM character swap in file names (see unistr.c). Outside the macOS
++			 * block because libntfs-3g offers it on any system; default: off.
 +			 */
 +			case OPT_SFMCONV :
 +				ntfs_name_sfmconv(1);

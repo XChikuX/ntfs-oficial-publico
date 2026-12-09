@@ -6,9 +6,9 @@
  
 -#ifndef FUSE_INTERNAL
 +/*
-+ * ntfsoficial: no macOS o DiskArbitration entrega o dispositivo do disco plugado ao usuário, e a
-+ * montagem pelo Finder roda como esse usuário. Esta recusa é do fuseblk do Linux; o driver do Tuxera
-+ * também não a tem (REA: sem a mensagem "Unprivileged user can not mount NTFS block devices").
++ * ntfsoficial: on macOS DiskArbitration hands the plugged-in disk's device to the user, and the
++ * mount from the Finder runs as that user. This refusal is Linux fuseblk's; Tuxera's driver
++ * does not have it either (REA: no "Unprivileged user can not mount NTFS block devices" message).
 + */
 +#if !defined(FUSE_INTERNAL) && !defined(__APPLE__)
  	if (getuid() && ctx->blkdev) {

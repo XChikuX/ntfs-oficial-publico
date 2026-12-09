@@ -1,5 +1,5 @@
 /*
- * Ponto de entrada: escolhe a operação pelo nome com que foi chamado (como o tuxera_ntfs.util).
+ * Entry point: picks the operation by the name it was called with (like tuxera_ntfs.util).
  */
 #include "comum.h"
 
@@ -9,7 +9,7 @@
 #include <string.h>
 #include <unistd.h>
 
-/* Registra cada chamada (quem chamou, usuário, argumentos): mostra se o macOS está usando o detector. */
+/* Logs every call (caller, user, arguments): shows whether macOS is using the detector. */
 static void registrar_chamada(int argc, char *argv[])
 {
     char pai[64] = "?", args[512] = "";
@@ -32,10 +32,10 @@ static void registrar_chamada(int argc, char *argv[])
 static int uso(const char *nome)
 {
     fprintf(stderr,
-        "uso: %s -p <disco> <removable|fixed> <readonly|writable>   (detecção)\n"
-        "     mount_" NOME " [-o opções] <dispositivo> <ponto>          (montagem)\n"
-        "     %s -v|-r <disco>                                     (verificar | reparar)\n"
-        "     newfs_" NOME " [-v rótulo] <disco>                       (formatar)\n", nome, nome);
+        "usage: %s -p <disk> <removable|fixed> <readonly|writable>   (detection)\n"
+        "       mount_" NOME " [-o options] <device> <mount point>    (mounting)\n"
+        "       %s -v|-r <disk>                                       (verify | repair)\n"
+        "       newfs_" NOME " [-v label] <disk>                      (format)\n", nome, nome);
     return RESPOSTA_INVALIDO;
 }
 
@@ -60,11 +60,11 @@ int main(int argc, char *argv[])
         return detectar(argc, argv);
     }
     if (argc >= 2 && strcmp(argv[1], "-k") == 0) {
-        /* -k: pedido de UUID do volume. Sem UUID (o NTFS não tem um no formato que o macOS espera). */
+        /* -k: volume UUID request. No UUID (NTFS does not have one in the format macOS expects). */
         return RESPOSTA_NAO_RECONHECIDO;
     }
-    /* Utilitário de Disco (FSVerificationArguments -v, FSRepairArguments -r): as opções do tuxera_ntfs.util.
-     * "-r -q" / "-y -q" é verificação rápida (tux_util.c). */
+    /* Disk Utility (FSVerificationArguments -v, FSRepairArguments -r): the options of tuxera_ntfs.util.
+     * "-r -q" / "-y -q" is a quick check (tux_util.c). */
     if (argc >= 2 && strcmp(argv[1], "-v") == 0) {
         return utilitario_verificar_reparar('v', argc - 2, argv + 2);
     }

@@ -2,10 +2,9 @@ import SwiftUI
 import UniformTypeIdentifiers
 import NTFSOficialMotor
 
-/// Detalhe do disco selecionado: topo (nome, selo, ícone, botões) e os cartões.
+/// Detail of the selected disk: top (name, badge, icon, buttons) and the cards.
 struct DetalheDoDiscoView: View {
     @ObservedObject var estado: EstadoApp
-    @ObservedObject private var idioma = Idioma.shared
     let disco: Disco
     let formatar: () -> Void
 
@@ -49,12 +48,12 @@ struct DetalheDoDiscoView: View {
         }
     }
 
-    /// "USB · NTFS (NTFS Oficial)": protocolo · sistema de arquivos.
+    /// "USB · NTFS (NTFS Oficial)": protocol · file system.
     private var subtitulo: String {
         [disco.protocolo, Formatacao.sistema(disco)].compactMap { $0 }.joined(separator: " · ")
     }
 
-    /// Ícone real do volume montado; sem montar, o ícone genérico de disco externo.
+    /// Real icon of the mounted volume; when unmounted, the generic external disk icon.
     private var icone: NSImage {
         if let ponto = disco.pontoDeMontagem { return NSWorkspace.shared.icon(forFile: ponto) }
         if let generico = NSImage(contentsOfFile: Config.caminhoIconeDiscoExterno) { return generico }

@@ -1,11 +1,10 @@
 import SwiftUI
 import NTFSOficialMotor
 
-/// Cartão recolhível (fechado por padrão) com os dados técnicos do disco.
+/// Collapsible card (closed by default) with the disk's technical data.
 struct DetalhesTecnicos: View {
     let disco: Disco
     let modoRapido: Bool
-    @ObservedObject private var idioma = Idioma.shared
     @State private var aberto = false
 
     var body: some View {

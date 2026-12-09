@@ -1,10 +1,9 @@
 import SwiftUI
 import NTFSOficialMotor
 
-/// Conteúdo do menu da barra (estilo .menu).
+/// Menu bar content (.menu style).
 struct MenuView: View {
     @ObservedObject var estado: EstadoApp
-    @ObservedObject private var idioma = Idioma.shared
     @Environment(\.openWindow) private var abrirJanela
 
     var body: some View {

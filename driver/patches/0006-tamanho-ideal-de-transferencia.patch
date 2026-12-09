@@ -6,11 +6,11 @@
  	 */
 +#if defined(__APPLE__) || defined(__DARWIN__)
 +		/*
-+		 * ntfsoficial: f_bsize vira o f_iosize do volume no kext (fuse_vfsops.c), e o copyfile do macOS (cp,
-+		 * Finder) usa esse valor como tamanho do buffer. Com o tamanho do cluster (4 KB, arredondado para
-+		 * 16 KB) as gravações chegavam em pedaços de 16 KB e cada uma gerava ~4 gravações pequenas de
-+		 * controle: 327 mil operações para copiar 1 GB (17/10/2026). 1 MiB = o iosize da montagem.
-+		 * O f_frsize continua o tamanho do cluster (conta de espaço).
++		 * ntfsoficial: f_bsize becomes the volume's f_iosize in the kext (fuse_vfsops.c), and macOS's copyfile (cp,
++		 * Finder) uses that value as the buffer size. With the cluster size (4 KB, rounded up to
++		 * 16 KB) writes arrived in 16 KB pieces and each one produced ~4 small bookkeeping writes:
++		 * 327 thousand operations to copy 1 GB (17/10/2026). 1 MiB = the mount's iosize.
++		 * f_frsize stays the cluster size (space accounting).
 +		 */
 +		sfs.f_bsize = 1048576;
 +#else

@@ -1,13 +1,13 @@
 import SwiftUI
 import NTFSOficialMotor
 
-/// Sem ícone no Dock (o Info.plist também tem LSUIElement).
+/// No Dock icon (Info.plist also has LSUIElement).
 final class DelegadoDoApp: NSObject, NSApplicationDelegate {
     func applicationWillFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
-        // App de barra de menus não pode entrar no encerramento automático do macOS: em segundo plano o sistema o
-        // escondia (log: "WouldBeTerminatedByTAL=1", visible = false, janelas e alertas sumiam) e poderia fechá-lo,
-        // levando junto o ícone da barra. Visto em 17/10/2026.
+        // A menu bar app must not take part in macOS automatic termination: in the background the system hid it
+        // (log: "WouldBeTerminatedByTAL=1", visible = false, windows and alerts vanished) and could quit it,
+        // taking the menu bar icon with it. Seen on 17/10/2026.
         ProcessInfo.processInfo.disableAutomaticTermination(Config.motivoSemEncerramento)
         ProcessInfo.processInfo.disableSuddenTermination()
     }
@@ -16,7 +16,6 @@ final class DelegadoDoApp: NSObject, NSApplicationDelegate {
 struct NTFSOficialApp: App {
     @NSApplicationDelegateAdaptor(DelegadoDoApp.self) private var delegado
     @StateObject private var estado = EstadoApp()
-    @ObservedObject private var idioma = Idioma.shared
 
     var body: some Scene {
         MenuBarExtra {
@@ -37,7 +36,7 @@ struct NTFSOficialApp: App {
     }
 }
 
-/// Entrada: `--listar` imprime os discos NTFS no terminal e sai; sem argumento abre o app.
+/// Entry: `--listar` prints the NTFS disks in the terminal and exits; with no argument it opens the app.
 @main
 enum Entrada {
     static func main() {

@@ -1,6 +1,6 @@
 #!/bin/bash
-# Compila o app (app/) e monta build/out/NTFS Oficial.app com assinatura ad-hoc.
-# Não copia para /Applications nem instala nada (o instalador cuida disso depois).
+# Builds the app (app/) and assembles build/out/NTFS Oficial.app with an ad-hoc signature.
+# Does not copy to /Applications or install anything (the installer takes care of that later).
 set -euo pipefail
 source "$(dirname "$0")/config.sh"
 
@@ -11,19 +11,19 @@ ID_APP="${IDENTIFICADOR}.app"
 echo "==> Compilando o app (release, universal: ${ARQUITETURAS_USUARIO})"
 ARGS_ARQ=(); for ARQ in ${ARQUITETURAS_USUARIO}; do ARGS_ARQ+=(--arch "${ARQ}"); done
 ( cd "${RAIZ}/app" && swift build -c release "${ARGS_ARQ[@]}" )
-# Com várias --arch o executável sai em .build/apple/Products/Release, não em .build/release
+# With several --arch the executable comes out in .build/apple/Products/Release, not in .build/release
 BIN="$(cd "${RAIZ}/app" && swift build -c release "${ARGS_ARQ[@]}" --show-bin-path)/NTFSOficial"
-[ -x "${BIN}" ] || { echo "ERRO: executável não encontrado em ${BIN}"; exit 1; }
+[ -x "${BIN}" ] || { echo "ERROR: executable not found in ${BIN}"; exit 1; }
 
 echo "==> Montando ${APP}"
 rm -rf "${APP}"
 mkdir -p "${APP}/Contents/MacOS" "${APP}/Contents/Resources"
 cp "${BIN}" "${APP}/Contents/MacOS/NTFSOficial"
 
-# Recursos de identidade (ícone do app, símbolo da barra de menus e símbolo colorido da lateral).
-# Ficam em Contents/Resources e o app os carrega do Bundle.main (nada de recursos do SwiftPM).
+# Identity resources (app icon, menu bar symbol and the colored sidebar symbol).
+# They go in Contents/Resources and the app loads them from Bundle.main (no SwiftPM resources).
 for arquivo in AppIcon.icns BarraTemplate.png BarraTemplate@2x.png simbolo-colorido.png; do
-  [ -f "${RAIZ}/identidade/${arquivo}" ] || { echo "ERRO: falta identidade/${arquivo}"; exit 1; }
+  [ -f "${RAIZ}/identidade/${arquivo}" ] || { echo "ERROR: missing identidade/${arquivo}"; exit 1; }
   cp "${RAIZ}/identidade/${arquivo}" "${APP}/Contents/Resources/${arquivo}"
 done
 

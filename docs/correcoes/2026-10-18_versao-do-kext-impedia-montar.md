@@ -1,53 +1,53 @@
-# Correção: nenhum disco montava depois de instalar a 0.1.1 (18/10/2026)
+# Fix: no disk mounted after installing 0.1.1 (18/10/2026)
 
-## Sintoma
+## Symptom
 
-Toda montagem falhava, pelo Finder e rodando o driver à mão. No log (`subsystem == "com.danielmanske.ntfsoficial"`):
+Every mount failed, from the Finder and running the driver by hand. In the log (`subsystem == "com.danielmanske.ntfsoficial"`):
 
 ```
-montar /dev/disk4s1 em /Volumes/TESTE MODOS falhou (código 21): mount_ntfsoficial: the loaded NTFSOficial
+mount /dev/disk4s1 on /Volumes/TESTE MODOS failed (code 21): mount_ntfsoficial: the loaded NTFSOficial
 kernel extension has a mismatched version
 ```
 
-Achado em 18/10/2026, ao montar uma imagem para medir velocidade. A 0.1.1 foi instalada em 17/10/2026 às 20:09
-(data dos arquivos em `/Library/Filesystems/ntfsoficial.fs/Contents/Resources/Support/`); desde então, nada montava.
+Found on 18/10/2026, when mounting an image to measure speed. 0.1.1 was installed on 17/10/2026 at 20:09
+(date of the files in `/Library/Filesystems/ntfsoficial.fs/Contents/Resources/Support/`); since then, nothing mounted.
 
-## Causa
+## Cause
 
-| Peça | Versão |
+| Piece | Version |
 |---|---|
-| Kext carregado (o aprovado em 17/10) | 0.1.0 (`sysctl vfs.generic.ntfsoficial.version.number`) |
-| `Support/mount_ntfsoficial` e `load_ntfsoficial` instalados | 0.1.1 |
+| Loaded kext (the one approved on 17/10) | 0.1.0 (`sysctl vfs.generic.ntfsoficial.version.number`) |
+| Installed `Support/mount_ntfsoficial` and `load_ntfsoficial` | 0.1.1 |
 
-- O commit `db06593` subiu a `VERSAO` de `scripts/config.sh` para 0.1.1, e ela entrava em tudo, inclusive no kext
-  (`OSXFUSE_VERSION_LITERAL`, via `scripts/preparar-fontes.sh` e `scripts/compilar-kext.sh`).
-- O kext novo ficou diferente do aprovado, e o `instalar.sh` manteve o aprovado (certo: kext novo exige aprovar e
-  reiniciar).
-- O `mount_ntfsoficial` confere a versão do kext carregado com a dele e recusa se for diferente
-  (`check_kext_status`, `mount_osxfuse.c:668-678`; o `load_ntfsoficial` faz o mesmo).
+- Commit `db06593` raised `VERSAO` in `scripts/config.sh` to 0.1.1, and it went into everything, including the kext
+  (`OSXFUSE_VERSION_LITERAL`, through `scripts/preparar-fontes.sh` and `scripts/compilar-kext.sh`).
+- The new kext ended up different from the approved one, and `instalar.sh` kept the approved one (correct: a new kext requires approving and
+  restarting).
+- `mount_ntfsoficial` compares the loaded kext's version with its own and refuses if they differ
+  (`check_kext_status`, `mount_osxfuse.c:668-678`; `load_ntfsoficial` does the same).
 
-## O que o Tuxera faz (REA)
+## What Tuxera does (REA)
 
-O `mount_tuxera_ntfs` do Tuxera 2027.0.1 tem a mesma conferência ("the loaded Tuxera NTFS kernel extension has a
-mismatched version", `0x1000030fb`), mas contra a versão do **kext**, `2023.5.23` (`0x100003ee1`; também no
-`load_tuxera_ntfs` e no `sysctl tuxera_ntfs.version.number`), e não contra a do pacote (2027.0.1). Ou seja, lá a versão
-do kext já é separada da do produto.
+Tuxera 2027.0.1's `mount_tuxera_ntfs` has the same check ("the loaded Tuxera NTFS kernel extension has a
+mismatched version", `0x1000030fb`), but against the version of the **kext**, `2023.5.23` (`0x100003ee1`; also in
+`load_tuxera_ntfs` and in `sysctl tuxera_ntfs.version.number`), and not against the package's (2027.0.1). That is, there the kext's version
+is already separate from the product's.
 
-## Correção
+## Fix
 
-- `scripts/config.sh`: versão própria do kext, `VERSAO_KEXT="0.1.0"`, separada da `VERSAO` do pacote e do app. Só muda
-  quando o código do kext mudar (no mesmo dia foi para 0.1.1, com o `kext/patches/0005-renomear-volume.patch`).
-- `scripts/preparar-fontes.sh` (`OSXFUSE_VERSION_LITERAL`) e `scripts/compilar-kext.sh` (`OSXFUSE_VERSION`) usam a
-  `VERSAO_KEXT`. O kext, a libfuse e o `load_`/`mount_ntfsoficial` passam a ter sempre a mesma versão.
-- Para devolver a montagem sem reinstalar tudo: `build/corrigir-versao.command` troca só os dois auxiliares instalados
-  pelos compilados com a 0.1.0 (sem mexer no kext).
+- `scripts/config.sh`: a version of its own for the kext, `VERSAO_KEXT="0.1.0"`, separate from the package and app `VERSAO`. It only changes
+  when the kext code changes (the same day it went to 0.1.1, with `kext/patches/0005-renomear-volume.patch`).
+- `scripts/preparar-fontes.sh` (`OSXFUSE_VERSION_LITERAL`) and `scripts/compilar-kext.sh` (`OSXFUSE_VERSION`) use
+  `VERSAO_KEXT`. The kext, libfuse and `load_`/`mount_ntfsoficial` now always have the same version.
+- To get mounting back without reinstalling everything: `build/corrigir-versao.command` swaps only the two installed helpers
+  for the ones built with 0.1.0 (without touching the kext).
 
-## Verificação
+## Verification
 
-- `strings` nos auxiliares compilados: 0.1.0 (arm64 e x86_64), igual ao `sysctl` do kext carregado.
-- Montagem depois de trocar os auxiliares: ver `docs/planos/PENDENCIAS.md`.
+- `strings` on the built helpers: 0.1.0 (arm64 and x86_64), the same as the loaded kext's `sysctl`.
+- Mounting after swapping the helpers: see `docs/planos/PENDENCIAS.md`.
 
-## Como reverter
+## How to revert
 
-Voltar `${VERSAO_KEXT}` para `${VERSAO}` em `scripts/preparar-fontes.sh` e `scripts/compilar-kext.sh` (volta o
-problema sempre que a `VERSAO` mudar sem trocar o kext aprovado).
+Put `${VERSAO_KEXT}` back to `${VERSAO}` in `scripts/preparar-fontes.sh` and `scripts/compilar-kext.sh` (the
+problem comes back whenever `VERSAO` changes without swapping the approved kext).

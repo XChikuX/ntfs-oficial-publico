@@ -7,20 +7,20 @@
 +#if defined(__APPLE__) || defined(__DARWIN__)
 +#include <sys/disk.h>
 +/*
-+ * ntfsoficial: E/S alinhada para o dispositivo "raw" do macOS (/dev/rdiskN).
++ * ntfsoficial: aligned I/O for macOS's "raw" device (/dev/rdiskN).
 + *
-+ * O dispositivo de bloco (/dev/diskN) aceita qualquer tamanho, mas quebra as gravações em blocos pequenos
-+ * e síncronos: 21 MB/s num SSD USB (17/10/2026). O raw é bem mais rápido, mas só aceita leituras e gravações
-+ * em múltiplos do setor; o NTFS-3G pede tamanhos quebrados e falha ("ntfs_pread failed: Invalid argument").
-+ * O driver do Tuxera resolve com o aligned_io.c ("built with USE_ALIGNED_IO", visto com o REA).
++ * The block device (/dev/diskN) accepts any size, but it breaks down on small
++ * synchronous writes: 21 MB/s on a USB SSD (17/10/2026). The raw device is much faster, but only accepts reads and writes
++ * in multiples of the sector; NTFS-3G asks for odd sizes and fails ("ntfs_pread failed: Invalid argument").
++ * Tuxera's driver solves it with aligned_io.c ("built with USE_ALIGNED_IO", seen with REA).
 + *
-+ * Aqui: pedidos já alinhados vão direto; os outros leem o trecho alinhado que cobre o pedido e, na gravação,
-+ * trocam só os bytes pedidos antes de gravar o trecho inteiro (ler-modificar-gravar).
-+ * O primeiro campo continua sendo o descritor, então DEV_FD() segue valendo.
++ * Here: already-aligned requests go straight through; the others read the aligned span that covers the request and, on write,
++ * replace only the requested bytes before writing the whole span (read-modify-write).
++ * The first field is still the descriptor, so DEV_FD() keeps working.
 + */
 +struct unix_io_privado {
 +	int fd;
-+	u32 setor;	/* 0 = não precisa alinhar (arquivo ou dispositivo de bloco) */
++	u32 setor;	/* 0 = no alignment needed (file or block device) */
 +};
 +#define DEV_SETOR(dev)	(((struct unix_io_privado *)dev->d_private)->setor)
 +

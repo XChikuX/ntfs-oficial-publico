@@ -1,11 +1,11 @@
 import Foundation
 import DiskArbitration
 
-/// Erro de uma ação do DiskArbitration, com o texto que o "dissenter" devolveu.
+/// Error from a DiskArbitration action, with the text the "dissenter" returned.
 public struct ErroDeDisco: Error, LocalizedError, Equatable {
     public let texto: String
     public let codigo: Int32?
-    /// kDAReturnBusy (0xF8DA0002): arquivo aberto no volume. Dá para oferecer "forçar".
+    /// kDAReturnBusy (0xF8DA0002): file open on the volume. We can offer "force".
     public var ocupado: Bool { codigo == ErroDeDisco.codigoOcupado }
     public static let codigoOcupado = Int32(bitPattern: 0xF8DA0002)
 
@@ -17,7 +17,7 @@ public struct ErroDeDisco: Error, LocalizedError, Equatable {
     init(dissenter: DADissenter) {
         let status = DADissenterGetStatus(dissenter)
         let texto = DADissenterGetStatusString(dissenter) as String?
-        self.init(texto: texto ?? String(format: "erro 0x%08X", UInt32(bitPattern: status)), codigo: status)
+        self.init(texto: texto ?? String(format: "error 0x%08X", UInt32(bitPattern: status)), codigo: status)
     }
 
     public var errorDescription: String? { texto }

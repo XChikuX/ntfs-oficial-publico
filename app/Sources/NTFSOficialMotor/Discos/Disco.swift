@@ -3,22 +3,22 @@ import DiskArbitration
 
 public enum MotivoSoLeitura: String, Equatable, Sendable {
     case hibernado
-    /// Journal 2.0: o Windows foi desligado com a Inicialização rápida (ou o disco foi arrancado de um Windows 8+).
+    /// Journal 2.0: Windows was shut down with Fast Startup (or the disk was pulled from a Windows 8+ machine).
     case cacheWindows = "cache-windows"
     case sujo
-    /// Montado só para leitura pelo NTFS da Apple (o NTFS Oficial não montou).
+    /// Mounted read-only by Apple's NTFS (NTFS Oficial did not mount it).
     case outroDriver
 }
 
-/// Um volume NTFS (montado ou não) como o macOS enxerga.
+/// An NTFS volume (mounted or not) as macOS sees it.
 public struct Disco: Identifiable, Equatable, Sendable {
     public var id: String { bsdName }
     public var bsdName: String                 // ex.: disk6s2
     public var nome: String
     public var pontoDeMontagem: String?
-    public var tamanhoTotal: UInt64?           // do volume (montado) ou da partição (não montado)
+    public var tamanhoTotal: UInt64?           // of the volume (mounted) or of the partition (not mounted)
     public var livre: UInt64?
-    public var tipoDeSistema: String?          // "ntfsoficial" ou "ntfs" (o da Apple)
+    public var tipoDeSistema: String?          // "ntfsoficial" or "ntfs" (Apple's)
     public var soLeitura: Bool
     public var motivoSoLeitura: MotivoSoLeitura?
     public var ejetavel: Bool
@@ -38,10 +38,10 @@ public struct Disco: Identifiable, Equatable, Sendable {
     }
     public var caminhoDispositivo: String { "/dev/" + bsdName }
 
-    // MARK: - Classificação (função pura, testável)
+    // MARK: - Classification (pure function, testable)
 
-    /// Regra: montado com tipo ntfsoficial/ntfs entra; não montado só entra se o conteúdo for "Windows_NTFS"
-    /// (o GUID EBD0A0A2… também é de exFAT/FAT, então sozinho não basta).
+    /// Rule: mounted with type ntfsoficial/ntfs is included; unmounted is included only if the content is "Windows_NTFS"
+    /// (the GUID EBD0A0A2… is also used by exFAT/FAT, so it is not enough on its own).
     public static func ehNTFS(tipoDeSistema: String?, conteudo: String?, montado: Bool) -> Bool {
         let tipo = tipoDeSistema?.lowercased()
         if tipo == "ntfsoficial" || tipo == "ntfs" { return true }
@@ -49,7 +49,7 @@ public struct Disco: Identifiable, Equatable, Sendable {
         return false
     }
 
-    /// Lê `<pasta>/<bsd>.motivo` ("hibernado", "cache-windows" ou "sujo"). Sem arquivo (ou conteúdo estranho) = nil.
+    /// Reads `<folder>/<bsd>.motivo` ("hibernado", "cache-windows" or "sujo"). No file (or odd content) = nil.
     public static func lerMotivo(bsdName: String, pasta: String = CaminhosDriver.pastaMotivos) -> MotivoSoLeitura? {
         let caminho = (pasta as NSString).appendingPathComponent(bsdName + ".motivo")
         guard let texto = try? String(contentsOfFile: caminho, encoding: .utf8) else { return nil }
@@ -61,7 +61,7 @@ public struct Disco: Identifiable, Equatable, Sendable {
         }
     }
 
-    /// Monta o `Disco` a partir da descrição do DiskArbitration (e a do disco inteiro). nil = não é NTFS.
+    /// Builds the `Disco` from the DiskArbitration description (and the whole disk's). nil = not NTFS.
     public init?(descricao d: [String: Any], inteiro: [String: Any]?, pastaMotivos: String = CaminhosDriver.pastaMotivos) {
         func chave(_ k: CFString) -> String { k as String }
         guard let bsd = d[chave(kDADiskDescriptionMediaBSDNameKey)] as? String else { return nil }

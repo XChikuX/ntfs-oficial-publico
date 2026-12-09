@@ -1,10 +1,9 @@
 import SwiftUI
 import NTFSOficialMotor
 
-/// Cartão "Armazenamento": barra de uso (se montado) e as colunas Capacidade / Conexão / Acesso.
+/// "Storage" card: usage bar (if mounted) and the Capacity / Connection / Access columns.
 struct CartaoArmazenamento: View {
     let disco: Disco
-    @ObservedObject private var idioma = Idioma.shared
 
     var body: some View {
         VStack(spacing: 0) {

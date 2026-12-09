@@ -1,30 +1,30 @@
 #!/bin/bash
-# Serviço (LaunchDaemon) que desmonta os volumes ntfsoficial quando o Mac desliga ou reinicia.
-# O launchd manda SIGTERM aos serviços antes de desligar; desmontando aqui, o driver (que roda fora do
-# kernel) grava tudo e fecha o NTFS direito antes de ser encerrado. Mesmo papel do tuxera_ntfs_daemon +
-# TuxeraNTFSUnmountHelper (REA, docs/design/REFERENCIA_TUXERA.md seção 7).
+# Service (LaunchDaemon) that unmounts the ntfsoficial volumes when the Mac shuts down or restarts.
+# launchd sends SIGTERM to services before shutting down; by unmounting here, the driver (which runs outside the
+# kernel) writes everything and closes NTFS properly before being terminated. Same role as tuxera_ntfs_daemon +
+# TuxeraNTFSUnmountHelper (REA, docs/design/REFERENCIA_TUXERA.md section 7).
 #
-# Como o tuxera_ntfs_daemon (_sigterm_execute / _unmount_ntfs3g_filesystems, REA): tenta desmontar normal e,
-# se não der, forçado, e repete de 1 em 1 s até não sobrar volume. O dele repete para sempre; aqui para em
-# LIMITE_SEGUNDOS, porque o launchd mata o serviço em ExitTimeOut (30 s no plist com.danielmanske.ntfsoficial.
-# desmontar.plist) e uma desmontagem interrompida no meio é pior que a que o macOS fizer sozinho.
+# Like tuxera_ntfs_daemon (_sigterm_execute / _unmount_ntfs3g_filesystems, REA): tries a normal unmount and,
+# if that fails, a forced one, and repeats every 1 s until no volume is left. Theirs repeats forever; this one stops at
+# LIMITE_SEGUNDOS, because launchd kills the service at ExitTimeOut (30 s in the plist com.danielmanske.ntfsoficial.
+# desmontar.plist) and an unmount interrupted halfway is worse than the one macOS would do on its own.
 #
-# Uso:  desmontar-ao-desligar.sh            serviço: espera o SIGTERM e desmonta
-#       desmontar-ao-desligar.sh --agora    desmonta uma vez (com as tentativas acima) e sai; 0 = nada sobrou
+# Usage: desmontar-ao-desligar.sh            service: waits for SIGTERM and unmounts
+#        desmontar-ao-desligar.sh --agora    unmounts once (with the attempts above) and exits; 0 = nothing left
 TIPO="ntfsoficial"
 LIMITE_SEGUNDOS=25
 
-# Imprime o dispositivo de cada volume montado, um por linha. A linha do mount é
-#   /dev/disk4s1 on /Volumes/Meu Disco (ntfsoficial, local, ...)
-# O ponto de montagem pode ter espaço, então não dá para separar por campos (era o bug: "/Volumes/Meu").
-# O dispositivo (1º campo) nunca tem espaço, e o diskutil/umount aceitam dispositivo no lugar do ponto.
+# Prints the device of each mounted volume, one per line. The mount line is
+#   /dev/disk4s1 on /Volumes/My Disk (ntfsoficial, local, ...)
+# The mount point can contain a space, so it cannot be split into fields (it was the bug: "/Volumes/My").
+# The device (1st field) never has a space, and diskutil/umount accept a device in place of the mount point.
 listar_dispositivos() {
     /sbin/mount -t "${TIPO}" | while IFS= read -r linha; do
         printf '%s\n' "${linha%% on *}"
     done
 }
 
-# Ponto de montagem de um dispositivo, só para o log (tira "<disp> on " do começo e " (opções)" do fim)
+# Mount point of a device, only for the log (strips "<dev> on " from the start and " (options)" from the end)
 ponto_de() {
     local linha
     linha="$(/sbin/mount -t "${TIPO}" | grep -F -- "$1 on " | head -n 1)"
@@ -32,30 +32,30 @@ ponto_de() {
     printf '%s' "${linha% (*}"
 }
 
-# Uma rodada: sync, e para cada volume tenta normal e depois forçado. Devolve 0 se não sobrou nenhum.
+# One round: sync, and for each volume tries normal and then forced. Returns 0 if none is left.
 desmontar_rodada() {
     local dispositivo ponto
     /bin/sync
     while IFS= read -r dispositivo; do
         [ -n "${dispositivo}" ] || continue
         ponto="$(ponto_de "${dispositivo}")"
-        logger -t "${TIPO}" "desligando: desmontando ${ponto} (${dispositivo})"
+        logger -t "${TIPO}" "shutting down: unmounting ${ponto} (${dispositivo})"
         /usr/sbin/diskutil unmount "${dispositivo}" >/dev/null 2>&1 && continue
-        logger -t "${TIPO}" "não desmontou ${ponto} normalmente, forçando"
+        logger -t "${TIPO}" "did not unmount ${ponto} normally, forcing"
         /usr/sbin/diskutil unmount force "${dispositivo}" >/dev/null 2>&1 \
             || /sbin/umount -f "${dispositivo}" >/dev/null 2>&1 \
-            || logger -t "${TIPO}" "não consegui desmontar ${ponto} (${dispositivo})"
+            || logger -t "${TIPO}" "could not unmount ${ponto} (${dispositivo})"
     done < <(listar_dispositivos)
     [ -z "$(listar_dispositivos)" ]
 }
 
-# Repete a cada 1 s até não sobrar volume ou acabar o tempo. 0 = tudo desmontado.
+# Repeats every 1 s until no volume is left or time runs out. 0 = everything unmounted.
 desmontar_tudo() {
     local inicio=${SECONDS}
     while true; do
         desmontar_rodada && return 0
         if [ $((SECONDS - inicio)) -ge "${LIMITE_SEGUNDOS}" ]; then
-            logger -t "${TIPO}" "desligando: sobraram volumes depois de ${LIMITE_SEGUNDOS} s"
+            logger -t "${TIPO}" "shutting down: volumes left after ${LIMITE_SEGUNDOS} s"
             return 1
         fi
         sleep 1
@@ -68,7 +68,7 @@ if [ "${1:-}" = "--agora" ]; then
 fi
 
 ao_desligar() {
-    trap '' TERM INT          # um segundo SIGTERM não reinicia a desmontagem
+    trap '' TERM INT          # a second SIGTERM does not restart the unmount
     desmontar_tudo
     exit 0
 }

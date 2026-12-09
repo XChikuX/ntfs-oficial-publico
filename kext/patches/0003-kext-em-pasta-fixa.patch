@@ -5,7 +5,7 @@
  #endif
  
 -static int
-+/* ntfsoficial: não é mais usada (ver fuse_kext_get_path) */
++/* ntfsoficial: no longer used (see fuse_kext_get_path) */
 +__attribute__((unused)) static int
  fuse_system_get_version(int *major, int *minor, int *bugfix)
  {
@@ -29,10 +29,10 @@
 -    ret = asprintf(path, "%s/%d.%d/%s", OSXFUSE_EXTENSIONS_PATH,
 -                   version_major, version_minor, OSXFUSE_KEXT_NAME);
 +    /*
-+     * ntfsoficial: um kext só, compilado para macOS 12 em diante, numa pasta fixa
-+     * (Extensions/ntfsoficial.kext). O osxfuse usava uma pasta por versão do macOS
-+     * (Extensions/27.0/...), que quebraria a cada atualização. O load_tuxera_ntfs
-+     * também usa uma pasta fixa ("10.9") para todo macOS moderno (visto com o REA).
++     * ntfsoficial: a single kext, built for macOS 12 onwards, in a fixed folder
++     * (Extensions/ntfsoficial.kext). osxfuse used one folder per macOS version
++     * (Extensions/27.0/...), which would break on every update. load_tuxera_ntfs
++     * also uses a fixed folder ("10.9") for every modern macOS (seen with REA).
 +     */
 +    ret = asprintf(path, "%s/%s", OSXFUSE_EXTENSIONS_PATH, OSXFUSE_KEXT_NAME);
      if (ret < 0) {

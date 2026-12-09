@@ -9,15 +9,15 @@
 +
 +    if ((err == EINTR || err == ERESTART) && !fticket_sent(ftick)) {
 +        /*
-+         * ntfsoficial: interrompido por sinal antes de o driver receber o pedido: desiste na hora (o driver pula
-+         * pedidos já respondidos, fuse_device_read). Antes só desistia se fuse_kludge_thread_should_abort() visse
-+         * TH_SFLAG_ABORT, lendo a thread num deslocamento fixo do macOS 10.14 que no macOS 26/27 é outro campo.
-+         * Com o processo encerrado, o msleep com PCATCH volta na hora e isto girava para sempre segurando o tk_mtx;
-+         * o driver, parado no fuse_lck_mtx_lock(ftick->tk_mtx) do fuse_device_read, nunca marcava o pedido como
-+         * enviado e o disco inteiro travava (Hackintosh, MirrorDisplays, 20/10/2026). O Tuxera desiste em qualquer
-+         * EINTR (FUN_000089e0: só repete o msleep no EWOULDBLOCK; no EINTR manda FUSE_INTERRUPT, FUN_00007334, e
-+         * sai). Aqui, pedido já enviado continua como no osxfuse 3: FUSE_INTERRUPT e espera dormindo, sem PCATCH.
-+         * Fica antes do EWOULDBLOCK de propósito: o EINTR que ele cria é do tempo limite, não de sinal.
++         * ntfsoficial: interrupted by a signal before the driver receives the request: give up at once (the driver skips
++         * already-answered requests, fuse_device_read). Before, it only gave up if fuse_kludge_thread_should_abort() saw
++         * TH_SFLAG_ABORT, reading the thread at a fixed macOS 10.14 offset that is another field on macOS 26/27.
++         * With the process killed, msleep with PCATCH returns at once and this spun forever holding tk_mtx;
++         * the driver, stuck in fuse_device_read's fuse_lck_mtx_lock(ftick->tk_mtx), never marked the request as
++         * sent and the whole disk hung (Hackintosh, MirrorDisplays, 20/10/2026). Tuxera gives up on any
++         * EINTR (FUN_000089e0: it only repeats msleep on EWOULDBLOCK; on EINTR it sends FUSE_INTERRUPT, FUN_00007334, and
++         * leaves). Here, an already-sent request stays as in osxfuse 3: FUSE_INTERRUPT and wait sleeping, without PCATCH.
++         * It goes before EWOULDBLOCK on purpose: the EINTR it creates comes from the timeout, not from a signal.
 +         */
 +        fticket_set_answered(ftick);
 +        remove_callback = true;
@@ -47,10 +47,10 @@
 -            } else if (err == EINTR && fuse_kludge_thread_should_abort(thread)) {
 +            } else {
 +                /*
-+                 * ntfsoficial: qualquer interrupção sai (o nó já está destravado e o fuse_nodelock_lock devolve o
-+                 * erro). Antes só saía se fuse_kludge_thread_should_abort() acertasse, e ela lê a thread num
-+                 * deslocamento fixo do macOS 10.14; no resto, repetia o msleep com o getattr_lock já solto pelo
-+                 * PDROP. Mesma causa do travamento de 20/10/2026 (fuse_ipc.c, fticket_wait_answer).
++                 * ntfsoficial: any interruption leaves (the node is already unlocked and fuse_nodelock_lock returns the
++                 * error). Before, it only left if fuse_kludge_thread_should_abort() got it right, and it reads the thread at a
++                 * fixed macOS 10.14 offset; otherwise it repeated msleep with the getattr_lock already released by
++                 * PDROP. Same cause as the 20/10/2026 hang (fuse_ipc.c, fticket_wait_answer).
 +                 */
                  goto out;
              }

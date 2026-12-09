@@ -1,10 +1,9 @@
 import SwiftUI
 import NTFSOficialMotor
 
-/// Janela "Gerenciador de discos": lateral com a lista à esquerda, detalhes à direita.
+/// "Disk Manager" window: sidebar with the list on the left, details on the right.
 struct DiscosView: View {
     @ObservedObject var estado: EstadoApp
-    @ObservedObject private var idioma = Idioma.shared
     @State private var selecionado: String?
     @State private var discoParaFormatar: Disco?
 

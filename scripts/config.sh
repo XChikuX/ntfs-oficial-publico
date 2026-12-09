@@ -1,53 +1,53 @@
-# Valores ajustáveis do NTFS Oficial, num lugar só.
-# Lido pelos scripts de compilação (source scripts/config.sh). Não coloque segredos aqui.
+# Adjustable NTFS Oficial values, in one place.
+# Read by the build scripts (source scripts/config.sh). Do not put secrets here.
 
-# Nome técnico: vira /dev/${NOME}N, o tipo do sistema de arquivos, os sysctl vfs.generic.${NOME}.*
+# Technical name: becomes /dev/${NOME}N, the file system type, the sysctl vfs.generic.${NOME}.*
 NOME="ntfsoficial"
-# Nome que aparece para a pessoa (sem espaço: o osxfuse usa como token do pré-processador)
+# Name shown to people (no spaces: osxfuse uses it as a preprocessor token)
 NOME_EXIBICAO="NTFSOficial"
-# Prefixo dos identificadores (kext: ${IDENTIFICADOR}.filesystems.${NOME})
+# Identifier prefix (kext: ${IDENTIFICADOR}.filesystems.${NOME})
 IDENTIFICADOR="com.danielmanske.ntfsoficial"
 VERSAO="0.2.3"
-# Versão do kext: vai para o kext (sysctl version.number) e para o load_/mount_ntfsoficial, que recusam montar se
-# ela for diferente da do kext carregado ("mismatched version"). Só mude quando o código do kext mudar: kext novo
-# exige aprovar em Ajustes e reiniciar, e o instalar.sh mantém o kext já aprovado. Separada da VERSAO desde
-# 18/10/2026: a 0.1.1 subiu a versão de tudo, ficou o kext aprovado 0.1.0 e nenhum disco montava.
-#   0.1.0  kext da fase 0 (patches 0001-0004)
-#   0.1.1  + 0005: anuncia "renomear volume" (18/10/2026)
-#          0.1.1 também na 0.2.1: mesmo código, Info.plist com KPI_MINIMO (antes 27.0.0)
-#   0.1.2  + 0007: abrir sem leitura nem escrita (O_EVTONLY do smbd) vira só leitura, não panic (20/10/2026)
-#          + 0008: pedido interrompido antes de o driver recebê-lo desiste na hora (travava o disco, 20/10/2026)
+# Kext version: goes into the kext (sysctl version.number) and into load_/mount_ntfsoficial, which refuse to mount if
+# it differs from the loaded kext's ("mismatched version"). Only change it when the kext code changes: a new kext
+# needs approval in Settings and a restart, and instalar.sh keeps the kext that is already approved. Separated from VERSAO since
+# 18/10/2026: 0.1.1 bumped the version of everything, the approved kext stayed at 0.1.0 and no disk would mount.
+#   0.1.0  phase 0 kext (patches 0001-0004)
+#   0.1.1  + 0005: advertises "rename volume" (18/10/2026)
+#          0.1.1 also in 0.2.1: same code, Info.plist with KPI_MINIMO (it was 27.0.0)
+#   0.1.2  + 0007: opening with neither read nor write (smbd's O_EVTONLY) becomes read-only, not a panic (20/10/2026)
+#          + 0008: a request interrupted before the driver receives it gives up at once (it used to hang the disk, 20/10/2026)
 VERSAO_KEXT="0.1.2"
 
-# macOS mínimo: KPI que o kext declara (OSBundleLibraries) e versão que o instalador exige.
-# Os dois são macOS 14 = Darwin 23; mudar juntos; não há fórmula (macOS 26 = Darwin 25, macOS 27 = Darwin 27);
-# nunca usar a KPI do SDK: a 0.2.0 saiu com 27.0.0 e só carregava no macOS 27.
+# Minimum macOS: the KPI the kext declares (OSBundleLibraries) and the version the installer requires.
+# Both are macOS 14 = Darwin 23; change them together; there is no formula (macOS 26 = Darwin 25, macOS 27 = Darwin 27);
+# never use the SDK's KPI: 0.2.0 shipped with 27.0.0 and only loaded on macOS 27.
 KPI_MINIMO="23.0.0"
-MACOS_PKG_MINIMO="14.0"    # o app SwiftUI também pede macOS 14
+MACOS_PKG_MINIMO="14.0"    # the SwiftUI app also requires macOS 14
 
-# Onde o pacote fica instalado
+# Where the package is installed
 PACOTE_FS="/Library/Filesystems/${NOME}.fs"
-# Preferências (lidas pelo ntfsoficial.util; padrões em ferramentas/ntfsoficial_util/preferencias.c)
+# Preferences (read by ntfsoficial.util; defaults in ferramentas/ntfsoficial_util/preferencias.c)
 PREFERENCIAS="/Library/Preferences/${IDENTIFICADOR}.plist"
 
-# Ordem de detecção no macOS (menor = consultado primeiro). Precisa ganhar do Tuxera e do NTFS da Apple:
-#   Apple ntfs.fs: Windows_NTFS 1000, GPT dados do Windows 2000, disco inteiro 4000
+# Detection order in macOS (lower = asked first). It has to beat Tuxera and Apple's NTFS:
+#   Apple ntfs.fs: Windows_NTFS 1000, GPT Windows data 2000, whole disk 4000
 #   Tuxera:        440, 440, 3440
 ORDEM_NTFS=400
 ORDEM_DISCO_INTEIRO=3400
-# Partição marcada como FAT que na verdade é NTFS (o Windows monta assim). Apple FAT: 1000; Tuxera: 1940.
-# Com 1900 a Apple (FAT de verdade) ainda ganha das partições FAT autênticas no nosso detector, que confere a
-# assinatura "NTFS    " antes de tudo e recusa FAT rápido; só pegamos o que a Apple recusou.
+# Partition marked as FAT that is really NTFS (Windows mounts it that way). Apple FAT: 1000; Tuxera: 1940.
+# With 1900 Apple (real FAT) still beats genuine FAT partitions in our detector, which checks the
+# "NTFS    " signature first of all and rejects FAT quickly; we only take what Apple turned down.
 ORDEM_FAT=1900
 
-# Compilação
-# Binário universal (Mac Intel + Apple Silicon). Listas separadas por espaço.
-ARQUITETURAS_KEXT="arm64e x86_64"      # kext: no Apple Silicon o kernel é arm64e
-ARQUITETURAS_USUARIO="arm64 x86_64"    # programas fora do kernel (driver, ferramentas, app)
-MACOS_MINIMO="12.0"        # o Xcode 27 não aceita menos que 12.0
-ASSINATURA="-"             # "-" = assinatura ad-hoc (só funciona neste Mac, com segurança reduzida)
+# Build
+# Universal binary (Intel Mac + Apple Silicon). Space-separated lists.
+ARQUITETURAS_KEXT="arm64e x86_64"      # kext: on Apple Silicon the kernel is arm64e
+ARQUITETURAS_USUARIO="arm64 x86_64"    # programs outside the kernel (driver, tools, app)
+MACOS_MINIMO="12.0"        # Xcode 27 does not accept less than 12.0
+ASSINATURA="-"             # "-" = ad-hoc signature (only works on this Mac, with reduced security)
 
-# Pastas (relativas à raiz do projeto)
+# Folders (relative to the project root)
 RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")/.." && pwd)"
 TERCEIROS="${RAIZ}/terceiros"
 BUILD="${RAIZ}/build"

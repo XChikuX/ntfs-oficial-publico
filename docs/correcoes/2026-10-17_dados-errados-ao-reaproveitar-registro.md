@@ -1,47 +1,47 @@
-# Correção: dados errados ao apagar e criar arquivos (17/10/2026)
+# Fix: wrong data when deleting and creating files (17/10/2026)
 
-## Sintoma
+## Symptom
 
-Teste de estresse (operações aleatórias numa imagem NTFS, conferidas contra uma cópia de referência): 17 de 245
-arquivos com conteúdo errado. Caso mínimo encontrado pelo teste passo a passo: criar um arquivo de 1 byte logo
-depois de apagar outro fazia o novo aparecer com 65.537 bytes — tamanho e dados do arquivo apagado.
+Stress test (random operations on an NTFS image, checked against a reference copy): 17 of 245
+files had wrong content. Minimal case found by the step-by-step test: creating a 1-byte file right
+after deleting another made the new one appear with 65,537 bytes — the size and data of the deleted file.
 
-Acontecia também com o driver que estava instalado (modo bloco, síncrono), ou seja, desde a fase 0.
+It also happened with the driver that was installed (block mode, synchronous), that is, since phase 0.
 
-## Causa
+## Cause
 
-- O NTFS reaproveita o registro MFT do arquivo apagado para o próximo criado.
-- O NTFS-3G (`lowntfs-3g`) entregava ao kext o número do registro e **geração sempre 1**.
-- O kext (osxfuse) não descarta o vnode ao apagar (`fuse_vnop_remove`, o `vnode_recycle` está comentado) e acha
-  vnodes pelo número; com o mesmo número e a mesma geração, entregava o vnode velho, com tamanho e cache antigos.
-- O kext do Tuxera tem o mesmo comportamento (REA: na mudança de geração descarta e devolve `ESTALE` = 0x46 em
-  `sub_9988`; `vnode_recycle` só na rotina de "desaparecer", `sub_5430`). O driver do Tuxera não deixa nomes de
-  função nessa parte; deduzimos que ele entrega números/gerações distintos. *Conferido com o Ghidra em 18/10/2026
-  (lookup FUN_10000b240): o número entregue é só o do registro MFT, sem a sequência; só a geração muda (= número de
-  sequência). A solução dele depende do ESTALE do kext; a nossa (0003 + 0004) muda também o número, e o teste de
-  estresse mostra que funciona. Diferença visível: o nosso `st_ino` fica acima de 2^48.*
+- NTFS reuses the MFT record of the deleted file for the next one created.
+- NTFS-3G (`lowntfs-3g`) handed the kext the record number and **generation always 1**.
+- The kext (osxfuse) does not discard the vnode on delete (`fuse_vnop_remove`, the `vnode_recycle` is commented out) and finds
+  vnodes by number; with the same number and the same generation, it handed back the old vnode, with its old size and cache.
+- Tuxera's kext behaves the same way (REA: on a generation change it discards and returns `ESTALE` = 0x46 in
+  `sub_9988`; `vnode_recycle` only in the "disappear" routine, `sub_5430`). Tuxera's driver leaves no function names
+  in that part; we deduced that it hands out distinct numbers/generations. *Checked with Ghidra on 18/10/2026
+  (lookup FUN_10000b240): the number handed out is only the MFT record's, without the sequence; only the generation changes (= sequence
+  number). Its solution depends on the kext's ESTALE; ours (0003 + 0004) also changes the number, and the stress
+  test shows that it works. Visible difference: our `st_ino` ends up above 2^48.*
 
-## Correção (patches do driver)
+## Fix (driver patches)
 
-| Patch | O que faz |
+| Patch | What it does |
 |---|---|
-| `driver/patches/0003-geracao-pelo-numero-de-sequencia.patch` | geração = número de sequência do registro + 1 |
-| `driver/patches/0004-numero-com-sequencia.patch` | número entregue ao kext = registro + sequência (`MK_MREF`), **sempre calculado do registro aberto** |
+| `driver/patches/0003-geracao-pelo-numero-de-sequencia.patch` | generation = record sequence number + 1 |
+| `driver/patches/0004-numero-com-sequencia.patch` | number handed to the kext = record + sequence (`MK_MREF`), **always computed from the opened record** |
 
-Só o 0003 trocava dados errados por erro `ESTALE` (70, "Stale NFS file handle") na primeira criação. O 0004 faz o
-arquivo novo chegar com outro número, e o kext cria um vnode novo. A primeira versão do 0004 calculava o número da
-referência que vinha da consulta por nome — que às vezes vem sem a sequência — e o mesmo arquivo ganhava dois
-números: anexar e depois renomear perdia o trecho anexado. Corrigido calculando sempre do registro aberto.
-O `ntfs_inode_open()` confere a sequência ("wrong SeqNo"), então um vnode velho nunca alcança o arquivo novo.
+0003 alone only traded wrong data for an `ESTALE` error (70, "Stale NFS file handle") on the first creation. 0004 makes the
+new file arrive with a different number, and the kext creates a new vnode. The first version of 0004 computed the number from the
+reference that came from the lookup by name — which sometimes comes without the sequence — and the same file got two
+numbers: appending and then renaming lost the appended part. Fixed by always computing from the opened record.
+`ntfs_inode_open()` checks the sequence ("wrong SeqNo"), so an old vnode never reaches the new file.
 
-Sem mudança no kext (não precisou aprovar nem reiniciar).
+No kext change (no need to approve or restart).
 
-## Verificação
+## Verification
 
-- Reprodução mínima (criar → anexar → renomear): ok.
-- 1.500 operações aleatórias conferidas byte a byte depois de cada uma, modo bloco e modo raw: sem divergência.
-- `ntfsck` do Tuxera (cópia em `build/rea/bin/`): sem erros.
+- Minimal reproduction (create → append → rename): ok.
+- 1,500 random operations checked byte by byte after each one, block mode and raw mode: no divergence.
+- Tuxera's `ntfsck` (copy in `build/rea/bin/`): no errors.
 
-## Como reverter
+## How to revert
 
-Apagar os dois patches e rodar `bash scripts/compilar.sh && bash scripts/instalar.sh` (volta o problema).
+Delete the two patches and run `bash scripts/compilar.sh && bash scripts/instalar.sh` (the problem comes back).

@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// Ícone da barra de menus: o símbolo da marca como imagem template (o macOS pinta conforme o tema).
-/// Com aviso, o mesmo símbolo ganha um círculo com "!" no canto inferior direito (ainda template).
-/// Sem a imagem no pacote (ex.: `swift run`), usa o SF Symbol de antes.
+/// Menu bar icon: the brand symbol as a template image (macOS tints it to match the theme).
+/// With a warning, the same symbol gets a circle with "!" in the bottom right corner (still a template).
+/// Without the image in the bundle (e.g. `swift run`), it uses the earlier SF Symbol.
 struct IconeBarra: View {
     let aviso: Bool
 
@@ -28,13 +28,13 @@ struct IconeBarra: View {
             let raio: CGFloat = 4.5
             let circulo = NSRect(x: area.maxX - 2 * raio - 0.5, y: 0.5, width: 2 * raio, height: 2 * raio)
             let contexto = NSGraphicsContext.current
-            // Abre um vazio em volta da marca para ela não "colar" no símbolo.
+            // Cut an empty gap around the mark so it does not "stick" to the symbol.
             contexto?.compositingOperation = .destinationOut
             NSColor.black.setFill()
             NSBezierPath(ovalIn: circulo.insetBy(dx: -1.3, dy: -1.3)).fill()
             contexto?.compositingOperation = .sourceOver
             NSBezierPath(ovalIn: circulo).fill()
-            // O "!" é recortado do círculo.
+            // The "!" is cut out of the circle.
             contexto?.compositingOperation = .destinationOut
             let atributos: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 7.5, weight: .heavy), .foregroundColor: NSColor.black]
             let exclamacao = NSAttributedString(string: "!", attributes: atributos)

@@ -1,22 +1,22 @@
 /*
- * Detecção: ntfsoficial.util -p <disco> <removable|fixed> <readonly|writable>
+ * Detection: ntfsoficial.util -p <disk> <removable|fixed> <readonly|writable>
  *
- * Fluxo do _op_probe do Tuxera (REA, docs/design/REFERENCIA_TUXERA.md), com duas diferenças (2 e 5):
- *   1. preferência DisableDriver -> não reconhece;
- *   2. (nosso) assinatura "NTFS    " no setor de boot: responde rápido "não é meu" para FAT/exFAT,
- *      que usam o mesmo tipo de partição GPT (EBD0A0A2-...);
- *   3. ntfs-3g.probe -> 0, 14 (hibernado ou journal 2.0) e 15 (desmontado sujo) seguem, como o Tuxera (REA:
- *      _op_probe aceita `código - 14 < 2`, ou seja, 14 e 15). O 13 (corrompido) é recusado, igual ao Tuxera, e
- *      fica para o NTFS só leitura da Apple. Em 14/15 a montagem decide o que fazer (montar.c: replay do
- *      journal com o ntfsrecover ou só leitura);
- *   4. arquivo de controle disable-driver no disco -> não reconhece;
- *   5. load_ntfsoficial (carrega o kext; com o kext certo já carregado volta 0 na hora): qualquer falha ->
- *      não reconhece, e o disco fica para o NTFS da Apple (só leitura). Sem isso, um kext que não carrega
- *      (falta aprovar, macOS incompatível) deixava o disco sem montar nenhum (0.2.0 no Hackintosh, 19/10/2026).
- *      O Tuxera faz parecido no driver em -oprobe, mas só responde "não reconhecido" quando falta aprovar
- *      (código 27); em qualquer outra falha do load ele reconhece;
- *   6. escreve o rótulo do volume (só o stdout do ntfslabel; o stderr traz avisos como "Dirty volume mount
- *      was forced", que viravam o nome do volume) e responde RECONHECIDO.
+ * Flow of Tuxera's _op_probe (REA, docs/design/REFERENCIA_TUXERA.md), with two differences (2 and 5):
+ *   1. DisableDriver preference -> does not recognize;
+ *   2. (ours) "NTFS    " signature in the boot sector: quickly answers "not mine" for FAT/exFAT,
+ *      which use the same GPT partition type (EBD0A0A2-...);
+ *   3. ntfs-3g.probe -> 0, 14 (hibernated or journal 2.0) and 15 (unclean unmount) go on, like Tuxera (REA:
+ *      _op_probe accepts `code - 14 < 2`, that is, 14 and 15). 13 (corrupted) is refused, same as Tuxera, and
+ *      is left to Apple's read-only NTFS. On 14/15 the mount decides what to do (montar.c: journal replay
+ *      with ntfsrecover or read-only);
+ *   4. disable-driver control file on the disk -> does not recognize;
+ *   5. load_ntfsoficial (loads the kext; with the right kext already loaded it returns 0 at once): any failure ->
+ *      does not recognize, and the disk is left to Apple's NTFS (read-only). Without this, a kext that does not load
+ *      (not yet approved, incompatible macOS) left the disk unmounted by anyone (0.2.0 on the Hackintosh, 19/10/2026).
+ *      Tuxera does something similar in the driver at -oprobe, but only answers "not recognized" when approval is missing
+ *      (code 27); on any other load failure it recognizes;
+ *   6. writes the volume label (only ntfslabel's stdout; stderr carries warnings such as "Dirty volume mount
+ *      was forced", which used to become the volume name) and answers RECOGNIZED.
  */
 #include "comum.h"
 
@@ -30,7 +30,7 @@ static bool tem_assinatura_ntfs(const char *dispositivo)
     unsigned char setor[512];
     int fd = open(dispositivo, O_RDONLY);
     if (fd < 0) {
-        registro_erro("detectar: não abri %s", dispositivo);
+        registro_erro("detect: could not open %s", dispositivo);
         return false;
     }
     ssize_t n = pread(fd, setor, sizeof(setor), 0);
@@ -45,15 +45,15 @@ static void ler_rotulo(const char *dispositivo, char *rotulo, size_t tamanho)
     rotulo[strcspn(rotulo, "\r\n")] = '\0';
 }
 
-/* Códigos do load_ntfsoficial (support/load_osxfuse): 1 = falta aprovar (kOSKextReturnSystemPolicy -> EPERM,
- * fuse_kext.c:322); 2 = kext não encontrado (ENOENT); 255 = outra falha, por exemplo dependência; -1 = não rodou
- * ou passou do limite. Com o kext da versão errada carregado, ele tenta descarregar e carregar o certo. */
+/* Codes of load_ntfsoficial (support/load_osxfuse): 1 = approval missing (kOSKextReturnSystemPolicy -> EPERM,
+ * fuse_kext.c:322); 2 = kext not found (ENOENT); 255 = other failure, for example a dependency; -1 = did not run
+ * or timed out. With the wrong kext version loaded, it tries to unload it and load the right one. */
 static bool carregar_kext(const char *dispositivo)
 {
     char *argv[] = { LOAD_KEXT, NULL };
     int r = executar_limite(argv, NULL, 0, LIMITE_LOAD_SEGUNDOS);
     if (r != 0) {
-        registro("detectar %s: kext não carregou (load_%s = %d), fica para o NTFS da Apple", dispositivo, NOME, r);
+        registro("detect %s: kext did not load (load_%s = %d), left to Apple's NTFS", dispositivo, NOME, r);
         return false;
     }
     return true;
@@ -69,7 +69,7 @@ int detectar(int argc, char *argv[])
     bool so_leitura = argc >= 5 && strcmp(argv[4], "readonly") == 0;
 
     if (p.desligado) {
-        registro("detectar %s: desligado nas preferências (DisableDriver)", dispositivo);
+        registro("detect %s: turned off in the preferences (DisableDriver)", dispositivo);
         return RESPOSTA_NAO_RECONHECIDO;
     }
     if (!tem_assinatura_ntfs(dispositivo)) {
@@ -81,7 +81,7 @@ int detectar(int argc, char *argv[])
     int r = executar(probe, saida, sizeof(saida));
     registro("detectar %s: ntfs-3g.probe = %d", dispositivo, r);
     if (r != NTFS_OK && r != NTFS_HIBERNADO && r != NTFS_DESMONTAGEM_SUJA) {
-        registro("detectar %s: não reconhecido (código %d): %s", dispositivo, r, saida);
+        registro("detect %s: not recognized (code %d): %s", dispositivo, r, saida);
         return RESPOSTA_NAO_RECONHECIDO;
     }
 
@@ -94,10 +94,10 @@ int detectar(int argc, char *argv[])
         return RESPOSTA_NAO_RECONHECIDO;
     }
 
-    /* rótulo NTFS: até 128 unidades UTF-16 = até 384 bytes em UTF-8 */
+    /* NTFS label: up to 128 UTF-16 units = up to 384 bytes in UTF-8 */
     char rotulo[512];
     ler_rotulo(dispositivo, rotulo, sizeof(rotulo));
-    registro("detectar %s: reconhecido, rótulo \"%s\"", dispositivo, rotulo);
+    registro("detect %s: recognized, label \"%s\"", dispositivo, rotulo);
     printf("%s", rotulo);
     fflush(stdout);
     return RESPOSTA_RECONHECIDO;

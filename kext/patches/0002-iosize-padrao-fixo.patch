@@ -6,10 +6,10 @@
   */
 -#define FUSE_DEFAULT_IOSIZE                     (16 * PAGE_SIZE)
 +/*
-+ * ntfsoficial: no arm64 o PAGE_SIZE não é constante de compilação (fora e dentro
-+ * do kernel), e o mount_osxfuse usa este valor numa tabela estática. Valor fixo
-+ * igual ao do mount_tuxera_ntfs (0x20000 = 128 KiB, visto com o REA), múltiplo
-+ * da página de 4 KB e de 16 KB.
++ * ntfsoficial: on arm64 PAGE_SIZE is not a compile-time constant (outside and inside
++ * the kernel), and mount_osxfuse uses this value in a static table. Fixed value
++ * equal to mount_tuxera_ntfs's (0x20000 = 128 KiB, seen with REA), a multiple
++ * of both the 4 KB and the 16 KB page.
 + */
 +#define FUSE_DEFAULT_IOSIZE                     (128 * 1024)
  

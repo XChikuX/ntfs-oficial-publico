@@ -6,10 +6,10 @@
  }
 +
 +/*
-+ * ntfsoficial: geração = número de sequência do registro MFT, que o NTFS aumenta a cada reaproveitamento.
-+ * Com geração sempre 1, apagar um arquivo e criar outro que reaproveita o mesmo registro fazia o kext entregar
-+ * o vnode antigo (tamanho e cache do arquivo apagado): 17 de 245 arquivos errados no teste de estresse
-+ * (17/10/2026). O kext confere a geração (fuse_node.c, "vnode changed generation"), como o do Tuxera (REA).
++ * ntfsoficial: generation = the MFT record's sequence number, which NTFS bumps on every reuse.
++ * With the generation always 1, deleting a file and creating another one that reuses the same record made the kext hand back
++ * the old vnode (size and cache of the deleted file): 17 of 245 files wrong in the stress test
++ * (17/10/2026). The kext checks the generation (fuse_node.c, "vnode changed generation"), like Tuxera's (REA).
 + */
 +#define GERACAO_NTFS(ni)	((u64)le16_to_cpu((ni)->mrec->sequence_number) + 1)
  

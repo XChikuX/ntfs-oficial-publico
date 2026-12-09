@@ -2,119 +2,97 @@
 
 # NTFS Oficial
 
-Leitura e **gravação** de discos NTFS (Windows) no macOS, sem macFUSE e sem Tuxera/Paragon.
+Read and **write** NTFS (Windows) disks on macOS, without macFUSE and without Tuxera/Paragon.
 
-- Monta sozinho ao plugar o disco, já com gravação.
-- Rápido: 202 MB/s gravando e 267 MB/s lendo num SSD USB (o mesmo SSD lê no máximo 326 MB/s).
-- App na barra de menus com gerenciador de discos: abrir, ejetar, verificar, reparar e formatar.
-- Avisa quando o disco só pode ser lido (Windows hibernado ou desligado sem "Desligar").
-- Português do Brasil (padrão) e inglês.
-- Um instalador só para **Mac com chip Apple (M1, M2, M3, M4)** e **Mac Intel**. macOS 14 ou mais novo (testado de
-  verdade no macOS 27 com chip Apple e no macOS 26.6 num Hackintosh Intel).
+- Mounts by itself when you plug the disk in, already with write access.
+- Fast: 202 MB/s writing and 267 MB/s reading on a USB SSD (the same SSD reads at most 326 MB/s).
+- Menu bar app with a disk manager: open, eject, verify, repair and format.
+- Warns when the disk can only be read (Windows hibernated or not shut down with "Shut down").
+- Universal installer for **Macs with Apple silicon (M1, M2, M3, M4)** and **Intel Macs**. macOS 14 or newer (really
+  tested on macOS 27 with Apple silicon and on macOS 26.6 on an Intel Hackintosh).
 
-> **Atenção:** o NTFS Oficial usa uma extensão de kernel própria, sem o certificado da Apple que os produtos
-> pagos têm. Por isso o Mac precisa estar com a **Proteção da Integridade do Sistema (SIP) desligada**. Leia o
-> passo a passo antes de instalar.
+> **Warning:** NTFS Oficial uses its own kernel extension, without the Apple certificate that paid products have.
+> Because of that, the Mac must have **System Integrity Protection (SIP) turned off**. Read the step by step
+> before installing.
 
-## Instalar
+## Install
 
-Guia completo, com os comandos: [`docs/operacao/INSTALAR_EM_OUTRO_MAC.md`](docs/operacao/INSTALAR_EM_OUTRO_MAC.md).
+Full guide, with the commands: [`docs/operacao/INSTALL.md`](docs/operacao/INSTALL.md).
 Hackintosh (OpenCore): [`docs/operacao/HACKINTOSH.md`](docs/operacao/HACKINTOSH.md).
-Em inglês: [`en/INSTALL.md`](docs/operacao/en/INSTALL.md), [`en/HACKINTOSH.md`](docs/operacao/en/HACKINTOSH.md).
-Em espanhol: [`es/INSTALAR.md`](docs/operacao/es/INSTALAR.md), [`es/HACKINTOSH.md`](docs/operacao/es/HACKINTOSH.md).
 
-Resumo:
+Summary:
 
-1. **Desligar o SIP** (uma vez), no modo de recuperação:
-   - **Chip Apple:** segure o botão de ligar → Opções → Utilitários → Utilitário de Segurança de Inicialização →
-     *Segurança Reduzida* + *permitir extensões de kernel de desenvolvedores identificados*. Depois Utilitários →
-     Terminal: `csrutil disable` → reiniciar.
-   - **Intel:** reinicie segurando **Cmd + R** → Utilitários → Terminal: `csrutil disable` → reiniciar.
-2. **Liberar apps sem assinatura da Apple**, no Terminal:
+1. **Turn off SIP** (once), in recovery mode:
+   - **Apple silicon:** hold the power button → Options → Utilities → Startup Security Utility →
+     *Reduced Security* + *allow user management of kernel extensions from identified developers*. Then Utilities →
+     Terminal: `csrutil disable` → restart.
+   - **Intel:** restart holding **Cmd + R** → Utilities → Terminal: `csrutil disable` → restart.
+2. **Allow apps not signed by Apple**, in Terminal:
    ```bash
    sudo spctl --master-disable
    ```
-   Desliga o Gatekeeper, que só deixa abrir apps assinados pela Apple. No macOS 15 ou mais novo, depois do
-   comando, vá em **Ajustes → Privacidade e Segurança → Permitir aplicativos de: Qualquer lugar**. Para voltar:
-   `sudo spctl --master-enable`. (Alternativa: botão direito no `.pkg` → Abrir.)
-3. Baixe o `NTFS-Oficial-<versão>.pkg` em **[Releases](https://github.com/dmanske/ntfs-oficial-publico/releases)**
-   e instale.
-4. **Ajustes → Privacidade e Segurança → Permitir** (a extensão do NTFS Oficial) e **reinicie**.
+   This turns off Gatekeeper, which only lets you open apps signed by Apple. On macOS 15 or newer, after the
+   command, go to **Settings → Privacy & Security → Allow applications from: Anywhere**. To go back:
+   `sudo spctl --master-enable`. (Alternative: right-click the `.pkg` → Open.)
+3. Download `NTFS-Oficial-<version>.pkg` from **[Releases](https://github.com/dmanske/ntfs-oficial-publico/releases)**
+   and install it.
+4. **Settings → Privacy & Security → Allow** (the NTFS Oficial extension) and **restart**.
 
-Desinstalar: dois cliques em
+Uninstall: double-click
 `/Library/Filesystems/ntfsoficial.fs/Contents/Resources/Support/desinstalar-ntfs-oficial.command`.
 
-## Como funciona
+## How it works
 
-- **Extensão de kernel:** o código aberto do osxfuse 3 (FUSE para macOS), com outro nome (`ntfsoficial`), para não
-  depender nem conflitar com o macFUSE.
-- **Driver NTFS:** NTFS-3G (`lowntfs-3g`) com correções para o macOS: acesso direto ao disco com leitura e
-  gravação alinhadas (rápido), números de arquivo estáveis (evita dado errado quando o NTFS reaproveita um
-  registro) e montagem pelo Finder como usuário comum.
-- **Detecção e montagem automática:** um pacote em `/Library/Filesystems/ntfsoficial.fs`, que o macOS consulta
-  antes do NTFS dele (que só lê).
-- **App:** SwiftUI, na barra de menus.
-- **Disco que o Windows deixou sujo** (tirado sem "remover com segurança"): o journal do Windows é reaplicado com o
-  `ntfsrecover` do NTFS-3G e o disco monta com gravação; se não der, monta só para leitura e avisa.
-- **Finder:** arquivos ocultos do Windows ficam escondidos, "somente leitura" vira o cadeado, data de criação, renomear
-  o volume. Nomes com `" * : < > ? \ |` são gravados no formato SFM (o mesmo do compartilhamento SMB do macOS).
-- **Utilitário de Disco:** Primeiros Socorros (verificar/reparar) e Apagar como "NTFS Oficial".
+- **Kernel extension:** the open-source code of osxfuse 3 (FUSE for macOS), under another name (`ntfsoficial`), so it
+  neither depends on nor conflicts with macFUSE.
+- **NTFS driver:** NTFS-3G (`lowntfs-3g`) with fixes for macOS: direct disk access with aligned reads and
+  writes (fast), stable file numbers (avoids wrong data when NTFS reuses a record) and mounting from the Finder
+  as a regular user.
+- **Automatic detection and mounting:** a package in `/Library/Filesystems/ntfsoficial.fs`, which macOS consults
+  before its own NTFS (which only reads).
+- **App:** SwiftUI, in the menu bar.
+- **Disk that Windows left dirty** (pulled without "safely remove"): the Windows journal is replayed with
+  NTFS-3G's `ntfsrecover` and the disk mounts read-write; if that fails, it mounts read-only and warns.
+- **Finder:** hidden Windows files stay hidden, "read-only" becomes the lock, creation date, renaming the volume.
+  Names with `" * : < > ? \ |` are stored in the SFM format (the same as macOS SMB sharing).
+- **Disk Utility:** First Aid (verify/repair) and Erase as "NTFS Oficial".
 
-Detalhes em [`docs/ARQUITETURA.md`](docs/ARQUITETURA.md) e [`docs/modulos/`](docs/modulos/).
+Details in [`docs/ARQUITETURA.md`](docs/ARQUITETURA.md) and [`docs/modulos/`](docs/modulos/).
 
-## Versões
+## Versions
 
-| Versão | Data | O que mudou |
+| Version | Date | What changed |
 |---|---|---|
-| 0.2.3 | 27/10/2026 | Correção: depois de Desligar no Windows com a Inicialização rápida ligada, os discos NTFS ficavam só leitura (certo) com o aviso "desconectado sem ejetar" (errado). Agora o aviso diz "Inicialização rápida do Windows" e explica: no Windows, use Reiniciar (não Desligar), ou desligue a Inicialização rápida (`powercfg /h off`). Explicação do motivo embaixo do selo no Gerenciador de discos; versão certa no rodapé. Extensão de kernel não mudou (0.1.2): não precisa permitir nem reiniciar |
-| 0.2.2 | 20/10/2026 | Correção: o Mac que compartilha um disco NTFS pela rede (Compartilhamento de Arquivos) reiniciava sozinho (kernel panic) quando outro Mac abria o disco. Agora funciona. Disco NTFS que travava até reiniciar quando um programa era fechado enquanto esperava por ele. Extensão de kernel 0.1.2: precisa aprovar de novo e reiniciar. Testada no Mac com chip Apple e no Hackintosh, com compartilhamento entre dois Macs |
-| 0.2.1 | 19/10/2026 | Correção: a extensão de kernel da 0.2.0 só carregava no macOS 27 (nos outros, os discos NTFS sumiam do Finder). Agora carrega a partir do macOS 14; se não carregar, o disco fica com o NTFS da Apple (só leitura); nome do volume certo em disco que o Windows deixou sujo; o instalador diz o motivo quando a extensão não carrega; disco montado antes do login não fica mais em nome do sistema |
-| 0.2.0 | 18/10/2026 | Disco sujo do Windows montado com gravação; Finder (ocultos, cadeado, data de criação, renomear volume); nomes SFM; Utilitário de Disco; correções (nada montava depois da 0.1.1; disco com espaço no nome não era desmontado ao desligar). Kext 0.1.1: precisa aprovar de novo e reiniciar |
-| 0.1.1 | 17/10/2026 | App não some mais em segundo plano |
-| 0.1.0 | 17/10/2026 | Primeira versão |
+| 0.2.3 | 27/10/2026 | Fix: after Shut down in Windows with Fast Startup on, NTFS disks were read-only (correct) with the notice "disconnected without ejecting" (wrong). Now the notice says "Windows Fast Startup" and explains: in Windows, use Restart (not Shut down), or turn off Fast Startup (`powercfg /h off`). The reason is explained under the badge in the disk manager; correct version in the footer. Kernel extension did not change (0.1.2): no need to allow it or restart |
+| 0.2.2 | 20/10/2026 | Fix: a Mac sharing an NTFS disk over the network (File Sharing) restarted by itself (kernel panic) when another Mac opened the disk. It now works. An NTFS disk that hung until restart when a program was closed while waiting for it. Kernel extension 0.1.2: it needs approving again and a restart. Tested on the Apple-silicon Mac and on the Hackintosh, with sharing between two Macs |
+| 0.2.1 | 19/10/2026 | Fix: the 0.2.0 kernel extension only loaded on macOS 27 (on the others, NTFS disks vanished from the Finder). Now it loads from macOS 14; if it does not load, the disk stays with Apple's NTFS (read-only); correct volume name on a disk that Windows left dirty; the installer says why when the extension does not load; a disk mounted before login is no longer owned by the system |
+| 0.2.0 | 18/10/2026 | Dirty Windows disk mounted read-write; Finder (hidden, lock, creation date, renaming the volume); SFM names; Disk Utility; fixes (nothing mounted after 0.1.1; a disk with a space in its name was not unmounted at shutdown). Kext 0.1.1: needs approving again and a restart |
+| 0.1.1 | 17/10/2026 | The app no longer vanishes in the background |
+| 0.1.0 | 17/10/2026 | First version |
 
-## Compilar
+## Build
 
 ```bash
 git clone --recursive https://github.com/dmanske/ntfs-oficial-publico.git
 cd ntfs-oficial-publico
 brew install autoconf automake libtool pkg-config
-bash scripts/compilar.sh              # kext + driver (Intel e chip Apple), em build/out/
+bash scripts/compilar.sh              # kext + driver (Intel and Apple silicon), in build/out/
 bash scripts/montar-pacote.sh
 bash scripts/montar-app.sh
-bash scripts/montar-instalador.sh     # build/out/NTFS-Oficial-<versão>.pkg
+bash scripts/montar-instalador.sh     # build/out/NTFS-Oficial-<version>.pkg
 ```
 
-Precisa do Xcode. Nada é instalado no sistema por esses comandos.
+Needs Xcode. These commands install nothing on the system.
 
-## Licença
+## Tested
 
-GPL-2.0 (arquivo [`LICENSE`](LICENSE)), por causa do NTFS-3G. Partes de terceiros, em `terceiros/`, com as suas
-licenças: osxfuse 3 (estilo BSD), libfuse (LGPL-2), NTFS-3G (GPL-2). Sem garantia: faça backup dos seus dados.
-
----
-
-## English (short)
-
-Read/write NTFS for macOS, without macFUSE, Tuxera or Paragon. Universal installer (Apple silicon and Intel),
-macOS 14+. It ships its own kernel extension without Apple's kext-signing certificate, so **SIP must be
-disabled** (`csrutil disable` from Recovery; on Apple silicon also choose *Reduced Security* and allow kernel
-extensions). Unsigned app: `sudo spctl --master-disable` (on macOS 15+ then pick *Anywhere* in Privacy &
-Security), or right-click → Open. Download the `.pkg` from Releases, install, allow the extension in Privacy &
-Security and restart. GPL-2.0.
-
-Full guides in English: [installing on a Mac](docs/operacao/en/INSTALL.md) and
-[Hackintosh (OpenCore)](docs/operacao/en/HACKINTOSH.md). Tested with 0.2.1 and 0.2.2 on an Apple-silicon Mac (macOS 27) and an
-Intel Hackintosh (macOS 26.6.2); not yet on AMD, macOS 14/15 or a real Intel Mac. Bug reports and test results:
+Tested with 0.2.1 and 0.2.2 on an Apple-silicon Mac (macOS 27) and an Intel Hackintosh (macOS 26.6.2); not yet on AMD,
+macOS 14/15 or a real Intel Mac. Bug reports and test results:
 [issues](https://github.com/dmanske/ntfs-oficial-publico/issues).
 
-## Español (corto)
+## License
 
-Lectura y escritura de NTFS en macOS, sin macFUSE, Tuxera ni Paragon. Instalador universal (chip de Apple e Intel),
-macOS 14 o más nuevo. Usa su propia extensión de kernel sin el certificado de Apple, así que **hay que desactivar el
-SIP** (en un Hackintosh, por el `csr-active-config` de OpenCore). Guías completas: [instalar en un
-Mac](docs/operacao/es/INSTALAR.md) y [Hackintosh (OpenCore)](docs/operacao/es/HACKINTOSH.md). Probado con la 0.2.1 y la 0.2.2 en un
-Mac con chip de Apple (macOS 27) y en un Hackintosh Intel (macOS 26.6.2). Errores y resultados de pruebas:
-[issues](https://github.com/dmanske/ntfs-oficial-publico/issues). GPL-2.0.
+GPL-2.0 (file [`LICENSE`](LICENSE)), because of NTFS-3G. Third-party parts, in `terceiros/`, with their own
+licenses: osxfuse 3 (BSD style), libfuse (LGPL-2), NTFS-3G (GPL-2). No warranty: back up your data.
 
-Criado por Daniel Manske.
+Created by Daniel Manske.
