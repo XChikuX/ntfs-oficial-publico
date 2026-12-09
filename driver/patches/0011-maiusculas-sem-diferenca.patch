@@ -1,0 +1,125 @@
+--- a/ntfs-3g/libntfs-3g/dir.c
++++ b/ntfs-3g/libntfs-3g/dir.c
+@@ -997,7 +997,18 @@ static int ntfs_filldir(ntfs_inode *dir_ni, s64 *pos, u8 ivcn_bits,
+ 				|| !(fn->file_attributes & FILE_ATTR_HIDDEN)))
+             || (NVolShowSysFiles(dir_ni->vol) && (NVolShowHidFiles(dir_ni->vol)
+ 				|| metadata))) {
++		/*
++		 * ntfsoficial: on macOS, list names as stored even when the
++		 * volume is case-insensitive (ignore_case). Upstream lowers
++		 * the case of every listed name; macOS expects a
++		 * case-insensitive but case-PRESERVING volume, like APFS,
++		 * Windows and Tuxera. Lookups stay case-insensitive.
++		 */
++#if defined(__APPLE__) || defined(__DARWIN__)
++		if (TRUE) {
++#else
+ 		if (NVolCaseSensitive(dir_ni->vol)) {
++#endif
+ 			res = filldir(dirent, fn->file_name,
+ 					fn->file_name_length,
+ 					fn->file_name_type, *pos,
+--- a/ntfs-3g/src/lowntfs-3g.c
++++ b/ntfs-3g/src/lowntfs-3g.c
+@@ -607,6 +607,14 @@ static void ntfs_init(void *userdata __attribute__((unused)),
+ 	 */
+ 	FUSE_ENABLE_XTIMES(conn);
+ 	FUSE_ENABLE_SETVOLNAME(conn);
++#ifdef FUSE_ENABLE_CASE_INSENSITIVE
++	/*
++	 * ntfsoficial: with ignore_case, tell the kext the volume is case-insensitive (FUSE_CASE_INSENSITIVE of
++	 * fuse_init_out), so macOS reports it in pathconf(_PC_CASE_SENSITIVE) and getattrlist, like Windows and Tuxera.
++	 */
++	if (ctx->ignore_case)
++		FUSE_ENABLE_CASE_INSENSITIVE(conn);
++#endif
+ #endif
+ #ifdef FUSE_CAP_DONT_MASK
+ 		/* request umask not to be enforced by fuse */
+@@ -3194,6 +3202,73 @@ static int ntfs_fuse_rename_existing_dest(fuse_req_t req, fuse_ino_t ino,
+ 	return	ret;
+ }
+ 
++/*
++ * ntfsoficial: rename where the source and the target designate the same
++ * inode. Without this, the generic path ("existing target") moves the
++ * target aside, removes it, links the source name and removes the old
++ * name, which on a case-insensitive volume (ignore_case) resolves to the
++ * new name: renaming "Report.txt" to "report.txt" deleted the file.
++ * - names that differ only by case, in the same folder: rename through a
++ *   temporary name, so the file always keeps at least one name;
++ * - anything else (two hard links of the same file, or the same name):
++ *   nothing to do, as POSIX rename(2) says.
++ */
++static int ntfs_fuse_rename_same_inode(fuse_req_t req, fuse_ino_t ino,
++			fuse_ino_t parent, const char *name,
++			fuse_ino_t newparent, const char *newname)
++{
++	ntfschar *uname = (ntfschar*)NULL;
++	ntfschar *unewname = (ntfschar*)NULL;
++	int uname_len, unewname_len;
++	BOOL so_caixa;
++	const char *ext = ".ntfs-3g-";
++	char *tmp;
++	int ret, len;
++
++	if ((parent != newparent) || !strcmp(name, newname))
++		return (0);
++	uname_len = ntfs_mbstoucs_name(name, &uname);
++	unewname_len = ntfs_mbstoucs_name(newname, &unewname);
++	so_caixa = (uname_len > 0) && (unewname_len > 0)
++		&& !ntfs_names_are_equal(uname, uname_len,
++			unewname, unewname_len, CASE_SENSITIVE,
++			ctx->vol->upcase, ctx->vol->upcase_len)
++		&& ntfs_names_are_equal(uname, uname_len,
++			unewname, unewname_len, IGNORE_CASE,
++			ctx->vol->upcase, ctx->vol->upcase_len);
++	free(uname);
++	free(unewname);
++	if (!so_caixa)
++		return (0);
++
++	len = strlen(newname) + strlen(ext) + 10 + 1;
++	tmp = (char*)ntfs_malloc(len);
++	if (!tmp)
++		return (-errno);
++	snprintf(tmp, len, "%s%s%010d", newname, ext, ++ntfs_sequence);
++	ret = ntfs_fuse_newlink(req, ino, parent, tmp,
++				(struct fuse_entry_param*)NULL);
++	if (!ret) {
++		ret = ntfs_fuse_rm(req, parent, name, RM_ANY);
++		if (!ret) {
++			ret = ntfs_fuse_newlink(req, ino, parent, newname,
++					(struct fuse_entry_param*)NULL);
++			if (ret && ntfs_fuse_newlink(req, ino, parent, name,
++					(struct fuse_entry_param*)NULL))
++				ntfs_log_perror("Rename failed. '%s' is now "
++					"named '%s'", name, tmp);
++		}
++		/* drop the temporary name, unless it is the only one left */
++		if ((ntfs_fuse_inode_lookup(parent, tmp) != (fuse_ino_t)-1)
++		    && ((ntfs_fuse_inode_lookup(parent, newname)
++				== ino)
++			|| (ntfs_fuse_inode_lookup(parent, name) == ino)))
++			ntfs_fuse_rm(req, parent, tmp, RM_ANY);
++	}
++	free(tmp);
++	return (ret);
++}
++
+ static void ntfs_fuse_rename(fuse_req_t req, fuse_ino_t parent,
+ 			const char *name, fuse_ino_t newparent,
+ 			const char *newname)
+@@ -3216,7 +3291,11 @@ static void ntfs_fuse_rename(fuse_req_t req, fuse_ino_t parent,
+ 	}
+ 	/* Check whether target is present */
+ 	xino = ntfs_fuse_inode_lookup(newparent, newname);
+-	if (xino != (fuse_ino_t)-1) {
++	if (xino == ino) {
++			/* ntfsoficial: same inode (case-only rename, hard links) */
++		ret = ntfs_fuse_rename_same_inode(req, ino, parent, name,
++					newparent, newname);
++	} else if (xino != (fuse_ino_t)-1) {
+ 			/*
+ 			 * Target exists : no need to check whether it
+ 			 * designates the same inode, this has already

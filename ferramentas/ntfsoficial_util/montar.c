@@ -4,7 +4,7 @@
  *
  * Options passed to the driver, like Tuxera's _op_mount (REA):
  *   local, iosize (1 MiB), uid/gid 99 (each person sees the files as their own), nfconv per preference and
- *   control file, xattr mode (XattrMode), sfmconv/nosfmconv (EnableSFMConversions), volname.
+ *   control file, xattr mode (XattrMode), sfmconv/nosfmconv (EnableSFMConversions), ignore_case, volname.
  *
  * Dirty disk (probe 14/15): with EnableAutomaticRecovery (default 1, like Tuxera) it runs ntfsrecover, which
  * replays the Windows journal, and mounts read-write. The driver always gets `norecover`: NTFS-3G's `recover`
@@ -82,6 +82,10 @@ static void montar_opcoes(char *o, const preferencias_t *p, const controle_t *c,
         juntar(o, "nosfmconv");
         juntar(o, "windows_names");
     }
+    /* Case: like Windows, Tuxera and APFS, "Report.txt" and "report.txt" are the same file (case-insensitive, case-
+     * preserving). ignore_case makes lookups ignore case; driver patch 0011 keeps the stored case in listings, makes
+     * case-only renames safe and tells the kext (FUSE_CASE_INSENSITIVE), so pathconf(_PC_CASE_SENSITIVE) gives 0. */
+    juntar(o, "ignore_case");
     juntar(o, (p->normalizacao && !c->sem_normalizacao) ? "nfconv" : "nonfconv");
     switch (p->modo_xattr) {
         case 0:  juntar(o, "streams_interface=none,noapplexattr,noappledouble"); break;

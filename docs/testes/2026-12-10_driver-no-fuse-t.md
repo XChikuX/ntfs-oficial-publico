@@ -5,6 +5,7 @@
 - **fuse-t:** 1.2.9 (`org.fuse-t.core.1.2.9`, `org.fuse-t.fskit.1.2.9`)
 - **Driver:** NTFS-3G `7f0f841f` (tag 2026.9.28) plus `driver/patches/0001`–`0008`, from branch `claude/optimistic-tesla-39xvhd` (`70cc5c0`)
 - **Plan:** CLAUDE.md, "Current task". The test changed no tracked files.
+- **Follow-up:** #1, #3 and #9 fixed in `driver/patches/0009`–`0011` ([fix note](../correcoes/2026-12-10_nomes-longos-sfm-e-maiusculas.md)); #2, #4 and #10 left as they are.
 
 ## Summary
 

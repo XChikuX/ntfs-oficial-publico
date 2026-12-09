@@ -12,7 +12,7 @@ kext (a renamed osxfuse 3), the NTFS-3G driver with macOS patches, and a SwiftUI
 | Path | What |
 |---|---|
 | `kext/patches/` | Patches applied to `terceiros/osxfuse` (the kext and its libfuse) |
-| `driver/patches/0001..0008` | Patches applied to `terceiros/ntfs-3g` (paths start with `ntfs-3g/`, apply with `-p1`) |
+| `driver/patches/0001..0011` | Patches applied to `terceiros/ntfs-3g` (paths start with `ntfs-3g/`, apply with `-p1`) |
 | `driver/m4/` | Autoconf macros NTFS-3G needs (copied into `ntfs-3g/m4/`) |
 | `ferramentas/ntfsoficial_util/` | Mount helper in C. `montar.c` builds the driver's mount options |
 | `scripts/` | Build, install and test scripts. Settings in `scripts/config.sh` |
@@ -21,7 +21,7 @@ kext (a renamed osxfuse 3), the NTFS-3G driver with macOS patches, and a SwiftUI
 | `scripts/testar-finder-sfm.sh` | Existing test for patches 0007/0008 (needs the product kext, so NOT for fuse-t) |
 | `app/` | SwiftUI menu-bar app (Swift package) |
 | `pacote/` | Installer package pieces |
-| `docs/modulos/metadados-e-nomes.md` | Design of patches 0007 (Finder metadata) and 0008 (SFM names) |
+| `docs/modulos/metadados-e-nomes.md` | Design of patches 0007 (Finder metadata), 0008/0010 (SFM names), 0009 (long names) and 0011 (case) |
 | `terceiros/` | Submodules: `osxfuse` (archive/osxfuse-3), `ntfs-3g` (tuxera, pinned `7f0f841f`) |
 
 Conventions: docs, comments and commit messages in English (file and folder names, identifiers and the "NTFS Oficial" brand stay in Portuguese). Disk images and compiled binaries never go into git.
