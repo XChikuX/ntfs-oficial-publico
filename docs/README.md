@@ -9,4 +9,5 @@
 | [modulos/desempenho.md](modulos/desempenho.md) | Speed: from 21 to 202 MB/s writing, and why |
 | [modulos/app.md](modulos/app.md) | The menu app and the disk manager |
 | [modulos/metadados-e-nomes.md](modulos/metadados-e-nomes.md) | Finder (hidden, lock, creation date, renaming the volume) and names with characters Windows forbids |
+| [testes/2026-12-10_driver-no-fuse-t.md](testes/2026-12-10_driver-no-fuse-t.md) | The patched driver on fuse-t (no kext): which review findings the driver causes, which fuse-t causes |
 | [correcoes/](correcoes/) | Important fixes, with cause and evidence |
