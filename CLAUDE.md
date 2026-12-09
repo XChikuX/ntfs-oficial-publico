@@ -18,6 +18,7 @@ kext (a renamed osxfuse 3), the NTFS-3G driver with macOS patches, and a SwiftUI
 | `scripts/` | Build, install and test scripts. Settings in `scripts/config.sh` |
 | `scripts/preparar-fontes.sh` | Copies the submodules to `build/` and applies all patches |
 | `scripts/compilar-usuario.sh` | Builds libfuse (static) + NTFS-3G (`lowntfs-3g`, ntfsprogs) per architecture |
+| `scripts/medir-disco.sh` | CrystalDiskMark-style benchmark (SEQ1M Q8/Q1, RND4K Q32/Q1, read and write) on a mounted volume |
 | `scripts/testar-finder-sfm.sh` | Existing test for patches 0007/0008 (needs the product kext, so NOT for fuse-t) |
 | `app/` | SwiftUI menu-bar app (Swift package) |
 | `pacote/` | Installer package pieces |
