@@ -27,20 +27,20 @@ for i in range(n):
     pasta = os.path.join(raiz, f"pasta {i // 100:03d}"); os.makedirs(pasta, exist_ok=True)
     open(os.path.join(pasta, f"arquivo {i:05d} ação.txt"), "wb").write(os.urandom(random.randint(1024, 65536)))
 EOF
-echo "Origem: ${N} arquivos, $(du -sm "${ORIGEM}" | cut -f1) MB"
+echo "Source: ${N} files, $(du -sm "${ORIGEM}" | cut -f1) MB"
 rm -rf "${DESTINO}"
 
 t0="$(agora)"; cp -R "${ORIGEM}" "${DESTINO}"; sync; t1="$(agora)"
-echo "Copiar:   $(tempo "$t0" "$t1")"
+echo "Copy:   $(tempo "$t0" "$t1")"
 remontar
 t0="$(agora)"; CONTA="$(find "${DESTINO}" -type f | wc -l | tr -d ' ')"; t1="$(agora)"
-echo "Procurar: $(tempo "$t0" "$t1")  (${CONTA} arquivos)"
+echo "Find:   $(tempo "$t0" "$t1")  (${CONTA} files)"
 remontar
 t0="$(agora)"; ls -lR "${DESTINO}" > /dev/null; t1="$(agora)"
-echo "Listar:   $(tempo "$t0" "$t1")"
+echo "List:   $(tempo "$t0" "$t1")"
 remontar
 t0="$(agora)"; tar cf - -C "${DESTINO}" . > /dev/null; t1="$(agora)"
-echo "Ler tudo: $(tempo "$t0" "$t1")"
+echo "Read:   $(tempo "$t0" "$t1")"
 # Compares by normalized name (NFC): the volume returns accented names in NFD, as macOS expects, and
 # diff -r compares names byte by byte (it said "different" with identical content, 18/10/2026)
 python3 -I - "${ORIGEM}" "${DESTINO}" <<'EOF' && echo "Content: same as the source" || echo "ERROR: content differs from the source"
@@ -56,4 +56,4 @@ a, b = arvore(sys.argv[1]), arvore(sys.argv[2])
 sys.exit(0 if a.keys() == b.keys() and all(open(a[k], "rb").read() == open(b[k], "rb").read() for k in a) else 1)
 EOF
 t0="$(agora)"; rm -rf "${DESTINO}"; sync; t1="$(agora)"
-echo "Apagar:   $(tempo "$t0" "$t1")"
+echo "Delete: $(tempo "$t0" "$t1")"

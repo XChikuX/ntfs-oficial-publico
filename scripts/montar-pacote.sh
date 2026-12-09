@@ -2,12 +2,12 @@
 # Assembles the ntfsoficial.fs package in build/out/ (installs nothing; to install: scripts/instalar.sh).
 #
 # Contents/Info.plist                          FSMediaTypes (detection) + FSPersonalities (mounting)
-# Contents/Extensions/ntfsoficial.kext         onde o load_ntfsoficial procura (patch 0003)
+# Contents/Extensions/ntfsoficial.kext         where load_ntfsoficial looks (patch 0003)
 # Contents/Resources/ntfsoficial.util          detection (-p), called by macOS
 # Contents/Resources/mount_ntfsoficial         mounting, called by macOS (same program as the .util)
 # Contents/Resources/newfs_ntfsoficial         format, called by Disk Utility (same program as the .util)
 # Contents/Resources/Support/                  uninstaller (.pkg), driver, NTFS tools and the FUSE helpers
-#                                              (load_/mount_ntfsoficial, onde a libfuse procura)
+#                                              (load_/mount_ntfsoficial, where libfuse looks)
 set -euo pipefail
 source "$(dirname "$0")/config.sh"
 
@@ -16,7 +16,7 @@ KEXT="${SAIDA}/kext/Release/${NOME}.kext"
 
 PACOTE="${SAIDA}/${NOME}.fs"
 R="${PACOTE}/Contents/Resources"
-echo "==> Montando ${PACOTE}"
+echo "==> Assembling ${PACOTE}"
 rm -rf "${PACOTE}"
 mkdir -p "${PACOTE}/Contents/Extensions" "${R}/Support"
 rsync -a "${KEXT}/" "${PACOTE}/Contents/Extensions/${NOME}.kext/"

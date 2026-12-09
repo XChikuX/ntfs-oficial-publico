@@ -36,35 +36,31 @@
  #endif
  #ifdef FUSE_CAP_DONT_MASK
  		/* request umask not to be enforced by fuse */
-@@ -3194,6 +3202,73 @@ static int ntfs_fuse_rename_existing_dest(fuse_req_t req, fuse_ino_t ino,
+@@ -3194,6 +3202,77 @@ static int ntfs_fuse_rename_existing_dest(fuse_req_t req, fuse_ino_t ino,
  	return	ret;
  }
  
 +/*
-+ * ntfsoficial: rename where the source and the target designate the same
-+ * inode. Without this, the generic path ("existing target") moves the
-+ * target aside, removes it, links the source name and removes the old
-+ * name, which on a case-insensitive volume (ignore_case) resolves to the
-+ * new name: renaming "Report.txt" to "report.txt" deleted the file.
-+ * - names that differ only by case, in the same folder: rename through a
-+ *   temporary name, so the file always keeps at least one name;
-+ * - anything else (two hard links of the same file, or the same name):
-+ *   nothing to do, as POSIX rename(2) says.
++ * ntfsoficial: case-only rename in the same folder on a case-insensitive
++ * volume (ignore_case). Without this, the generic path ("existing target")
++ * moves the target aside, removes it, links the source name and removes
++ * the old name, which resolves to the new name: renaming "Report.txt" to
++ * "report.txt" deleted the file. Renaming through a temporary name ensures
++ * the file always keeps at least one name. Two hard links of the same
++ * file renamed onto each other are a no-op instead (POSIX rename(), and
++ * what HFS+ does): see ntfs_fuse_rename().
 + */
-+static int ntfs_fuse_rename_same_inode(fuse_req_t req, fuse_ino_t ino,
-+			fuse_ino_t parent, const char *name,
++static BOOL ntfs_fuse_rename_is_case_only(fuse_ino_t parent, const char *name,
 +			fuse_ino_t newparent, const char *newname)
 +{
 +	ntfschar *uname = (ntfschar*)NULL;
 +	ntfschar *unewname = (ntfschar*)NULL;
 +	int uname_len, unewname_len;
 +	BOOL so_caixa;
-+	const char *ext = ".ntfs-3g-";
-+	char *tmp;
-+	int ret, len;
 +
-+	if ((parent != newparent) || !strcmp(name, newname))
-+		return (0);
++	if (!ctx->ignore_case || (parent != newparent)
++	    || !strcmp(name, newname))
++		return FALSE;
 +	uname_len = ntfs_mbstoucs_name(name, &uname);
 +	unewname_len = ntfs_mbstoucs_name(newname, &unewname);
 +	so_caixa = (uname_len > 0) && (unewname_len > 0)
@@ -76,8 +72,16 @@
 +			ctx->vol->upcase, ctx->vol->upcase_len);
 +	free(uname);
 +	free(unewname);
-+	if (!so_caixa)
-+		return (0);
++	return so_caixa;
++}
++
++static int ntfs_fuse_rename_case_only(fuse_req_t req, fuse_ino_t ino,
++			fuse_ino_t parent, const char *name,
++			const char *newname)
++{
++	const char *ext = ".ntfs-3g-";
++	char *tmp;
++	int ret, len;
 +
 +	len = strlen(newname) + strlen(ext) + 10 + 1;
 +	tmp = (char*)ntfs_malloc(len);
@@ -110,15 +114,23 @@
  static void ntfs_fuse_rename(fuse_req_t req, fuse_ino_t parent,
  			const char *name, fuse_ino_t newparent,
  			const char *newname)
-@@ -3216,7 +3291,11 @@ static void ntfs_fuse_rename(fuse_req_t req, fuse_ino_t parent,
+@@ -3216,7 +3295,19 @@ static void ntfs_fuse_rename(fuse_req_t req, fuse_ino_t parent,
  	}
  	/* Check whether target is present */
  	xino = ntfs_fuse_inode_lookup(newparent, newname);
 -	if (xino != (fuse_ino_t)-1) {
-+	if (xino == ino) {
-+			/* ntfsoficial: same inode (case-only rename, hard links) */
-+		ret = ntfs_fuse_rename_same_inode(req, ino, parent, name,
-+					newparent, newname);
++	if ((xino == ino)
++	    && ntfs_fuse_rename_is_case_only(parent, name,
++				newparent, newname)) {
++			/* ntfsoficial: case-only rename on the same inode */
++		ret = ntfs_fuse_rename_case_only(req, ino, parent, name,
++					newname);
++	} else if (xino == ino) {
++			/*
++			 * ntfsoficial: the same name, or two hard links of the
++			 * same file: nothing to do (POSIX rename(), and HFS+)
++			 */
++		ret = 0;
 +	} else if (xino != (fuse_ino_t)-1) {
  			/*
  			 * Target exists : no need to check whether it

@@ -2,7 +2,7 @@
 # Installs NTFS Oficial on this Mac (asks for the sudo password). Run in Terminal:
 #   bash scripts/instalar.sh            installs/updates the package and the unmount service
 #   bash scripts/instalar.sh --tuxera   also turns off Tuxera (DisableDriver = 1)
-# Desfazer: bash scripts/desinstalar.sh
+# Uninstall: bash scripts/desinstalar.sh
 #
 # Kext: macOS approved the installed kext. If the new kext has a different CDHash, it will need approval in
 # Settings and another restart; that is why the script warns and only swaps with --kext-novo.
@@ -36,7 +36,7 @@ if [ -d "${KEXT_INSTALADO}" ] && [ "$(cdhash "${KEXT_INSTALADO}")" != "$(cdhash 
     fi
 fi
 
-echo "==> Instalando ${PACOTE_FS}"
+echo "==> Installing ${PACOTE_FS}"
 sudo rsync -a --delete "${NOVO}/" "${PACOTE_FS}/"
 sudo chown -R root:wheel "${PACOTE_FS}"
 # Loading the kext needs root; whoever mounts through the Finder may not be root (Tuxera does the same:
@@ -57,7 +57,7 @@ fi
 launchctl print "system/${SERVICO}" 2>/dev/null | grep -E '^\s*state' || true
 
 if [ "${DESLIGAR_TUXERA}" = 1 ] && [ -f /Library/Preferences/com.tuxera.NTFS.plist ]; then
-    echo "==> Desligando o Tuxera (DisableDriver = 1)"
+    echo "==> Turning Tuxera off (DisableDriver = 1)"
     sudo defaults write /Library/Preferences/com.tuxera.NTFS.plist DisableDriver -int 1
 fi
 
@@ -99,4 +99,4 @@ if [ -d "${APP}" ]; then
 else
     echo "(app not built: bash scripts/montar-app.sh)"
 fi
-echo "==> Pronto. Teste: bash scripts/testar-automatico.sh"
+echo "==> Done. Test: bash scripts/testar-automatico.sh"

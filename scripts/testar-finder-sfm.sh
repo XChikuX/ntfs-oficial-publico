@@ -1,7 +1,7 @@
 #!/bin/bash
 # Tests, without sudo, patches 0007 (Finder metadata: chflags, creation date, volume name) and 0008 (SFM names).
 # Uses the driver built in build/src-arm64 (or DRV=path) mounted directly as the user, on a test disk image.
-# Uso: scripts/testar-finder-sfm.sh
+# Usage: scripts/testar-finder-sfm.sh
 set -uo pipefail
 R="$(cd "$(dirname "$0")/.." && pwd)"
 DRV="${DRV:-${R}/build/src-arm64/ntfs-3g/src/lowntfs-3g}"; BIN="${R}/build/out/bin"
@@ -53,7 +53,7 @@ desmontar
 montar; ls -lO "${M}/arq"; stat -f 'creation after remount: %B' "${M}/arq"
 "${T}/xt" volname "${M}" "NOVO NOME"; desmontar; "${BIN}/ntfslabel" "${P}"
 
-echo "==> B: nomes SFM"
+echo "==> B: SFM names"
 montar sfmconv
 touch "${M}/a:b?c*.txt" "${M}/fim." "${M}/fim "; ls "${M}"; desmontar
 "${BIN}/ntfsls" "${P}"

@@ -24,9 +24,9 @@ echo "Write ${MB} MB: $(taxa "$t0" "$t1" )"
 
 diskutil unmount "${DISCO}" >/dev/null && diskutil mount "${DISCO}" >/dev/null
 t0="$(agora)"; cat "${DESTINO}" > /dev/null; t1="$(agora)"
-echo "Leitura  ${MB} MB: $(taxa "$t0" "$t1")"
+echo "Read   ${MB} MB: $(taxa "$t0" "$t1")"
 
 DEPOIS="$(shasum -a 256 "${DESTINO}" | cut -c1-16)"
-[ "${HASH}" = "${DEPOIS}" ] && echo "Hash: igual (${HASH})" || echo "ERRO: hash diferente (${HASH} != ${DEPOIS})"
+[ "${HASH}" = "${DEPOIS}" ] && echo "Hash: match (${HASH})" || echo "ERROR: hash mismatch (${HASH} != ${DEPOIS})"
 rm "${DESTINO}"
 echo "Test file deleted."

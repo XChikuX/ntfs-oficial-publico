@@ -44,4 +44,4 @@ AVISOS="$(/usr/bin/log show --start "${INICIO}" --style compact \
     | grep -c "fufh invalid" || true)"
 if [ "${AVISOS}" != 0 ]; then echo "FAIL: ${AVISOS} 'fufh invalid' warnings from the kext in the log"; FALHOU=1; fi
 
-[ "${FALHOU}" = 0 ] && echo "==> Passou: nenhuma abertura derrubou o kext" || { echo "==> Falhou"; exit 1; }
+[ "${FALHOU}" = 0 ] && echo "==> Passed: no open brought down the kext" || { echo "==> Failed"; exit 1; }

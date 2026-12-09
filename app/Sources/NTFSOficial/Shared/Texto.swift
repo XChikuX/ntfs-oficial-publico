@@ -189,7 +189,7 @@ enum Texto {
         case .ajTitulo: return "Settings"
         case .ajSubtitulo: return "Configure how your disks are mounted."
         case .ajGeral: return "General"
-        case .ajGeralSub: return "App language and behavior."
+        case .ajGeralSub: return "App behavior."
         case .ajMontagem: return "Mounting"
         case .ajMontagemSub: return "How your NTFS disks are mounted."
         case .ajDesempenho: return "Performance"

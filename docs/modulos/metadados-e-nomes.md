@@ -69,9 +69,13 @@ POSIX namespace and both names could exist side by side (finding #3 of
   (`fuse_vfsops.c:821`) and answers `pathconf(_PC_CASE_SENSITIVE)` with 0 (`fuse_vnops.c:2686`).
 - **Case-only rename** (`Report.txt` → `report.txt`): both names designate the same inode. The generic "target
   exists" path moved the target aside, removed it, linked the source name and removed the old name, which resolved to
-  the new one, so **the file was deleted**. 0011 renames through a temporary name instead (link temp, remove old, link
-  new, remove temp: the file always keeps a name). Two hard links of the same file renamed onto each other is a no-op,
-  as POSIX `rename(2)` says.
+  the new one, so **the file was deleted**. 0011 handles a case-only rename in the same folder through a temporary name
+  instead (link temp, remove old, link new, remove temp: the file always keeps a name).
+- **Two hard links of the same file** renamed onto each other (`h1` → `h2`, or the same name in another folder): 0011
+  does nothing and reports success. POSIX `rename()` requires this ("perform no other action"), and HFS+ does the same
+  on a case-insensitive volume (`hfs_vnop_renamex`, "matching hardlink, nothing to do"); APFS too. With the kext this
+  rename reaches the driver: XNU skips a same-file rename itself only when the volume says it is case-sensitive
+  (`renameat_internal`), and `fuse_vnop_rename` forwards it unchanged.
 - A folder made on Linux may hold names that differ only by case (`Foo`, `foo`): both are listed, and a lookup reaches
   one of them; the other stays reachable from Linux or Windows.
 

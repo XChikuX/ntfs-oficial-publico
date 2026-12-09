@@ -5,7 +5,7 @@
 # restart (Hackintosh, MirrorDisplays, 20/10/2026; docs/correcoes/2026-10-20_disco-travado-ao-encerrar-programa.md).
 # WARNING: with kext 0.1.1 loaded this test hangs the test disk and one CPU core until restart. That is why
 # it only runs if the loaded kext is the VERSAO_KEXT from config.sh.
-#   bash scripts/testar-interrupcao.sh            o teste
+#   bash scripts/testar-interrupcao.sh            run the test
 #   bash scripts/testar-interrupcao.sh --ensaio   everything but the kill -9 (checks the script; works with any kext)
 #   DRV=<driver>                                  another driver (default: build/out/bin/ntfsoficial)
 # How: pauses the driver (kill -STOP); stat A may still be delivered to the driver before it stops; stat B is
@@ -22,7 +22,7 @@ ENSAIO=0; [ "${1:-}" = "--ensaio" ] && ENSAIO=1
 CARREGADA="$(sysctl -n "vfs.generic.${NOME}.version.number" 2>/dev/null || true)"
 if [ "${ENSAIO}" = 0 ] && [ "${CARREGADA}" != "${VERSAO_KEXT}" ]; then
     echo "ERROR: loaded kext '${CARREGADA:-none}', this test requires ${VERSAO_KEXT}. With 0.1.1 it hangs the test disk; I did not run it."
-    echo "      (--ensaio roda tudo menos o kill -9)"
+    echo "      (--ensaio runs everything except kill -9)"
     exit 1
 fi
 
@@ -60,7 +60,7 @@ sleep 0.3
 stat "${M}/pasta-b/nao-existe-$$" > /dev/null 2>&1 & B_PID=$!
 sleep 0.5
 ESTADO_B="$(ps -o stat= -p "${B_PID}" 2>/dev/null | tr -d ' ')"
-echo "    stat A: $(ps -o stat= -p "${A_PID}" | xargs)   stat B: ${ESTADO_B:-saiu}"
+echo "    stat A: $(ps -o stat= -p "${A_PID}" | xargs)   stat B: ${ESTADO_B:-exited}"
 FALHOU=0
 if ! vivo "${B_PID}"; then
     echo "FAIL: stat B was not waiting for the driver (the test did not go through the hang path)"; FALHOU=1
@@ -77,7 +77,7 @@ else
     fi
 fi
 
-echo "==> Soltando o driver"
+echo "==> Releasing the driver"
 kill -CONT "${DRV_PID}"; SOLTO="${DRV_PID}"; DRV_PID=""
 for nome in A B; do
     pid="$([ "$nome" = A ] && echo "${A_PID}" || echo "${B_PID}")"
@@ -90,4 +90,4 @@ else
     echo "FAIL: the disk does not respond after releasing the driver"; FALHOU=1
 fi
 
-[ "${FALHOU}" = 0 ] && echo "==> Passou" || { echo "==> Falhou"; exit 1; }
+[ "${FALHOU}" = 0 ] && echo "==> Passed" || { echo "==> Failed"; exit 1; }
