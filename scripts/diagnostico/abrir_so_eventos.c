@@ -30,7 +30,7 @@ static int conferir(const char *caminho)
     struct stat st;
 
     if (lstat(caminho, &st) != 0) {
-        printf("FALHA %s: lstat: %s\n", caminho, strerror(errno));
+        printf("FAIL %s: lstat: %s\n", caminho, strerror(errno));
         return 1;
     }
     int modo = O_EVTONLY | O_SYMLINK | (S_ISDIR(st.st_mode) ? O_SEARCH : O_EXEC);
@@ -52,7 +52,7 @@ static int conferir(const char *caminho)
             return 1;
         }
         if (!st_ok) {
-            printf("FALHA %s: fstat: %s\n", caminho, strerror(errno));
+            printf("FAIL %s: fstat: %s\n", caminho, strerror(errno));
             return 1;
         }
     }
@@ -79,7 +79,7 @@ int main(int argc, char **argv)
     int primeiro = informativo ? 2 : 1;
 
     if (argc <= primeiro) {
-        fprintf(stderr, "uso: %s [-i] <caminho>...\n", argv[0]);
+        fprintf(stderr, "usage: %s [-i] <path>...\n", argv[0]);
         return 2;
     }
     int falhas = 0;

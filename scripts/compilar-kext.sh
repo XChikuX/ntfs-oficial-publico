@@ -1,5 +1,5 @@
 #!/bin/bash
-# Compila o kext ntfsoficial (osxfuse 3 renomeado) universal (arm64e + x86_64) e assina ad-hoc.
+# Builds the ntfsoficial kext (renamed osxfuse 3) universal (arm64e + x86_64) and ad-hoc signs it.
 # Does not load anything into the kernel. The sources come from scripts/preparar-fontes.sh.
 set -euo pipefail
 source "$(dirname "$0")/config.sh"
@@ -20,7 +20,7 @@ mkdir -p "${SAIDA}/kext"
 LOG="${BUILD}/kext-build.log"; : > "${LOG}"
 PRIMEIRA=""; EXECUTAVEIS=()
 for ARQ in ${ARQUITETURAS_KEXT}; do
-    echo "==> Compilando kext (${ARQ}, macOS ${MACOS_MINIMO}+)"
+    echo "==> Building kext (${ARQ}, macOS ${MACOS_MINIMO}+)"
     if [ -z "${PRIMEIRA}" ]; then PRIMEIRA="${ARQ}"; DESTINO="${SAIDA}/kext"; else DESTINO="${BUILD}/obj/kext-saida-${ARQ}"; fi
     # Always from scratch: the kext's Info.plist takes the version from a header (#include <fuse_version.h>) and Xcode does not
     # redo Preprocessed-Info.plist when only the header changes (18/10/2026: kext 0.1.1 came out with CFBundleVersion 0.1.0)
@@ -55,4 +55,4 @@ if [ -n "${ERRADAS}" ] || ! echo "${BIBLIOTECAS}" | grep -q ' = '; then
     echo "${BIBLIOTECAS}"
     exit 1
 fi
-echo "==> Pronto: ${KEXT} ($(lipo -archs "${KEXT}/Contents/MacOS/${NOME}"))"
+echo "==> Done: ${KEXT} ($(lipo -archs "${KEXT}/Contents/MacOS/${NOME}"))"

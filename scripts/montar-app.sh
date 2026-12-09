@@ -8,14 +8,14 @@ NOME_APP="NTFS Oficial"
 APP="${SAIDA}/${NOME_APP}.app"
 ID_APP="${IDENTIFICADOR}.app"
 
-echo "==> Compilando o app (release, universal: ${ARQUITETURAS_USUARIO})"
+echo "==> Building the app (release, universal: ${ARQUITETURAS_USUARIO})"
 ARGS_ARQ=(); for ARQ in ${ARQUITETURAS_USUARIO}; do ARGS_ARQ+=(--arch "${ARQ}"); done
 ( cd "${RAIZ}/app" && swift build -c release "${ARGS_ARQ[@]}" )
 # With several --arch the executable comes out in .build/apple/Products/Release, not in .build/release
 BIN="$(cd "${RAIZ}/app" && swift build -c release "${ARGS_ARQ[@]}" --show-bin-path)/NTFSOficial"
 [ -x "${BIN}" ] || { echo "ERROR: executable not found in ${BIN}"; exit 1; }
 
-echo "==> Montando ${APP}"
+echo "==> Assembling ${APP}"
 rm -rf "${APP}"
 mkdir -p "${APP}/Contents/MacOS" "${APP}/Contents/Resources"
 cp "${BIN}" "${APP}/Contents/MacOS/NTFSOficial"
@@ -40,8 +40,8 @@ cat > "${APP}/Contents/Info.plist" <<PLIST
 	<key>CFBundlePackageType</key><string>APPL</string>
 	<key>CFBundleShortVersionString</key><string>${VERSAO}</string>
 	<key>CFBundleVersion</key><string>${VERSAO}</string>
-	<key>CFBundleDevelopmentRegion</key><string>pt-BR</string>
-	<key>CFBundleLocalizations</key><array><string>pt-BR</string><string>en</string></array>
+	<key>CFBundleDevelopmentRegion</key><string>en</string>
+	<key>CFBundleLocalizations</key><array><string>en</string></array>
 	<key>LSUIElement</key><true/>
 	<key>NSSupportsAutomaticTermination</key><false/>
 	<key>NSSupportsSuddenTermination</key><false/>
@@ -54,4 +54,4 @@ PLIST
 
 plutil -lint "${APP}/Contents/Info.plist"
 codesign -f -s "${ASSINATURA}" --deep "${APP}"
-echo "==> Pronto: ${APP}"
+echo "==> Done: ${APP}"

@@ -1,6 +1,6 @@
 #!/bin/bash
 # Prepares the third-party sources in build/src, without touching terceiros/:
-# 1. copia osxfuse (common, kext, fuse, support) e ntfs-3g
+# 1. copies osxfuse (common, kext, fuse, support) and ntfs-3g
 # 2. replaces the osxfuse names with those from scripts/config.sh (the same name in the kext, in libfuse and in the tools)
 # 3. applies the fixes in kext/patches/*.patch and driver/patches/*.patch
 set -euo pipefail
@@ -15,7 +15,7 @@ mkdir -p "${FONTES}"
 rsync -a --delete --exclude .git "${TERCEIROS}/osxfuse/" "${OSX}/"
 rsync -a --delete --exclude .git "${TERCEIROS}/ntfs-3g/" "${NTFS}/"
 
-echo "==> Trocando nomes: osxfuse -> ${NOME}"
+echo "==> Replacing names: osxfuse -> ${NOME}"
 # Core names (device, file system type, sysctl, volume, identifier, version)
 V="${OSX}/common/fuse_version.h"
 sed -i '' \
@@ -63,11 +63,11 @@ cp "${RAIZ}"/driver/m4/*.m4 "${NTFS}/m4/"
 
 shopt -s nullglob
 for p in "${RAIZ}"/kext/patches/*.patch; do
-    echo "==> Aplicando $(basename "$p")"
+    echo "==> Applying $(basename "$p")"
     patch -d "${OSX}" -p1 --forward --silent < "$p"
 done
 for p in "${RAIZ}"/driver/patches/*.patch; do
-    echo "==> Aplicando $(basename "$p")"
+    echo "==> Applying $(basename "$p")"
     patch -d "${FONTES}" -p1 --forward --silent < "$p"
 done
 echo "==> Sources ready in ${FONTES}"

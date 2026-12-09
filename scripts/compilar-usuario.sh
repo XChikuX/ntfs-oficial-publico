@@ -67,7 +67,7 @@ for ARQ in ${ARQUITETURAS_USUARIO}; do
 done
 cd "${RAIZ}"
 
-echo "==> load_${NOME} e mount_${NOME}"
+echo "==> load_${NOME} and mount_${NOME}"
 for p in load_osxfuse mount_osxfuse; do
     LOG="${BUILD}/${p}.log"; : > "${LOG}"
     rodar "${LOG}" xcodebuild -project "${FONTES}/osxfuse/support/${p}.xcodeproj" -target "${p}" -configuration Release \

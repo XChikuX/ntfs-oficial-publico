@@ -72,4 +72,4 @@ mkdir -p "${SAIDA}"
 rm -f "${DESTINO}"
 productbuild --distribution "${TRABALHO}/distribution.xml" --resources "${TRABALHO}/recursos" \
     --package-path "${TRABALHO}" "${DESTINO}" >/dev/null
-echo "==> Pronto: ${DESTINO} ($(du -h "${DESTINO}" | cut -f1))"
+echo "==> Done: ${DESTINO} ($(du -h "${DESTINO}" | cut -f1))"

@@ -73,8 +73,8 @@ for caso in "hibernado:${NOME}:no:hibernado" "sujo:${NOME}:no:sujo" "cache:${NOM
     MOTIVO="-"; [ -n "${DISCO}" ] && [ -f "/private/var/tmp/${NOME}/${DISCO##*/}.motivo" ] && MOTIVO="$(cat "/private/var/tmp/${NOME}/${DISCO##*/}.motivo")"
     [ "${tipo_esperado}" = "ntfs" ] && MOTIVO="-"   # mounted by Apple: our util did not even run
     esperado_grava="did not write"; [ "${grava_esperado}" = "yes" ] && esperado_grava="wrote"
-    OK="ok"; { [ "${TIPO}" = "${tipo_esperado}" ] && [ "${GRAVA}" = "${esperado_grava}" ] && [ "${MOTIVO}" = "${motivo_esperado}" ]; } || { OK="FALHOU"; FALHAS=$((FALHAS + 1)); }
-    echo "== ${nome}: mounted by '${TIPO:-nobody}' (expected '${tipo_esperado}'), ${GRAVA} (expected: ${esperado_grava}), motivo: ${MOTIVO} (expected: ${motivo_esperado}), notice: ${AVISO}, journal replay: ${REPLAY} -> ${OK}"
+    OK="ok"; { [ "${TIPO}" = "${tipo_esperado}" ] && [ "${GRAVA}" = "${esperado_grava}" ] && [ "${MOTIVO}" = "${motivo_esperado}" ]; } || { OK="FAILED"; FALHAS=$((FALHAS + 1)); }
+    echo "== ${nome}: mounted by '${TIPO:-nobody}' (expected '${tipo_esperado}'), ${GRAVA} (expected: ${esperado_grava}), reason: ${MOTIVO} (expected: ${motivo_esperado}), notice: ${AVISO}, journal replay: ${REPLAY} -> ${OK}"
     [ -n "${DISCO}" ] && { diskutil eject "${DISCO%s*}" > /dev/null 2>&1 || hdiutil detach -quiet "${PONTO}" || true; }
     sleep 2
 done

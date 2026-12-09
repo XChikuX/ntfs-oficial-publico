@@ -34,8 +34,9 @@ case-insensitive and case-preserving.
   `EINVAL` a name with U+F001–U+F027 anywhere or U+F028/U+F029 at the end. Lookup, open, delete and rename-away keep
   the symmetric swap, so existing files with those characters on disk keep working.
 - `driver/patches/0011-maiusculas-sem-diferenca.patch`: listings keep the stored case on macOS (`libntfs-3g/dir.c`);
-  `ntfs_init` sets `FUSE_CASE_INSENSITIVE` when `ignore_case` is on; `ntfs_fuse_rename_same_inode()` handles a rename
-  whose source and target are the same inode (case-only: through a temporary name; anything else: no-op).
+  `ntfs_init` sets `FUSE_CASE_INSENSITIVE` when `ignore_case` is on; `ntfs_fuse_rename_case_only()` handles a
+  case-only rename in the same folder through a temporary name; any other rename whose source and target are the same
+  file (the same name, or two hard links) does nothing, as POSIX `rename()` says and HFS+ does.
 - `ferramentas/ntfsoficial_util/montar.c`: always passes `ignore_case`.
 
 ## How it was checked
@@ -55,7 +56,7 @@ setup).
   `Report.txt` and `Pasta` with their case; `REPORT.TXT` and `pasta/f.txt` open. The case-only rename and the
   `FUSE_CASE_INSENSITIVE` flag could not be checked over fuse-t (see the module doc); the flag's effect was read in
   the kext sources (`fuse_vfsops.c:821`, `fuse_vnops.c:2686`). **Still to check with the kext: `mv Report.txt
-  report.txt`, the same for a folder, and `pathconf(_PC_CASE_SENSITIVE)` = 0.**
+  report.txt`, the same for a folder, `ln h1 h2; mv h1 h2` (both names stay), and `pathconf(_PC_CASE_SENSITIVE)` = 0.**
 - Regression: `python3 -I scripts/estresse.py <ref> <volume> 1500` on a 2 GB image, with `ignore_case` (+ `sfmconv`)
   and with `ignore_case,nosfmconv,windows_names`: no divergence in 1500 operations, both.
 - All 11 patches apply to a clean `terceiros/ntfs-3g` (`7f0f841f`) with `patch -p1 --forward`. The build has the same
