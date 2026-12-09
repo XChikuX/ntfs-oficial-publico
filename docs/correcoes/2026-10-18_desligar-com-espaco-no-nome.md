@@ -1,35 +1,35 @@
-# Correção: disco com espaço no nome não era desmontado ao desligar (18/10/2026)
+# Fix: a disk with a space in its name was not unmounted at shutdown (18/10/2026)
 
-## Sintoma
+## Symptom
 
-Achado na conferência com o Ghidra (comparando com o `tuxera_ntfs_daemon`). O serviço que desmonta os volumes no
-desligamento lia a linha do `mount` separando por espaços:
+Found during the check with Ghidra (comparing with `tuxera_ntfs_daemon`). The service that unmounts the volumes at
+shutdown read the `mount` line splitting on spaces:
 
 ```
 mount -t ntfsoficial | while read -r dispositivo _ ponto _
 ```
 
-Com o volume `/Volumes/Meu Disco`, `ponto` virava `/Volumes/Meu` (testado com `printf | read`), e as três
-tentativas (`diskutil unmount`, `diskutil unmount force`, `umount -f`) falhavam. O disco desligava sem ser
-desmontado e voltava "sujo". Os HDs que já vêm em NTFS têm espaço no nome ("My Passport", "Seagate Expansion
-Drive"). O mesmo padrão estava em `scripts/desinstalar.sh` e `pacote/desinstalar-ntfs-oficial.command`.
+With the volume `/Volumes/My Disk`, `ponto` became `/Volumes/My` (tested with `printf | read`), and the three
+attempts (`diskutil unmount`, `diskutil unmount force`, `umount -f`) failed. The disk shut down without being
+unmounted and came back "dirty". HDs that already come as NTFS have a space in the name ("My Passport", "Seagate Expansion
+Drive"). The same pattern was in `scripts/desinstalar.sh` and `pacote/desinstalar-ntfs-oficial.command`.
 
-## Correção
+## Fix
 
-- `pacote/desmontar-ao-desligar.sh`: usa o dispositivo (1º campo da linha, sem espaço; o `diskutil` e o `umount`
-  aceitam dispositivo no lugar do ponto).
-- Como o `tuxera_ntfs_daemon` (`_sigterm_execute`, REA): `sync`, desmontar normal e depois forçado, repetindo de 1 em
-  1 s até não sobrar volume. O do Tuxera repete sem limite; aqui para em 25 s, porque o launchd encerra o serviço em
-  30 s (`ExitTimeOut` do plist).
-- `--agora` roda a desmontagem uma vez e sai (para testar sem desligar o Mac).
-- `scripts/desinstalar.sh` e `pacote/desinstalar-ntfs-oficial.command`: também pelo dispositivo.
+- `pacote/desmontar-ao-desligar.sh`: uses the device (1st field of the line, no space; `diskutil` and `umount`
+  accept a device in place of the mount point).
+- Like `tuxera_ntfs_daemon` (`_sigterm_execute`, REA): `sync`, normal unmount and then forced, repeating every
+  1 s until no volume is left. Tuxera's repeats without a limit; here it stops at 25 s, because launchd terminates the service at
+  30 s (`ExitTimeOut` of the plist).
+- `--agora` runs the unmount once and exits (to test without shutting the Mac down).
+- `scripts/desinstalar.sh` and `pacote/desinstalar-ntfs-oficial.command`: also by device.
 
-## Verificação
+## Verification
 
-- Com `mount`, `diskutil` e `umount` falsos: volume com espaço desmontado pelo dispositivo; dois volumes; volume
-  que só sai forçado; volume que não sai (para no limite e devolve 1); SIGTERM no modo serviço.
-- Com volume de verdade: ver `docs/planos/PENDENCIAS.md`.
+- With fake `mount`, `diskutil` and `umount`: a volume with a space unmounted by device; two volumes; a volume
+  that only leaves when forced; a volume that does not leave (stops at the limit and returns 1); SIGTERM in service mode.
+- With a real volume: see `docs/planos/PENDENCIAS.md`.
 
-## Como reverter
+## How to revert
 
-`git checkout` dos três arquivos (volta o problema com nome que tem espaço).
+`git checkout` of the three files (the problem with names that contain a space comes back).

@@ -2,7 +2,7 @@ import Foundation
 import Combine
 import DiskArbitration
 
-/// Observa o DiskArbitration e publica a lista de volumes NTFS (montados ou não).
+/// Watches DiskArbitration and publishes the list of NTFS volumes (mounted or not).
 @MainActor
 public final class MonitorDeDiscos: ObservableObject {
     @Published public private(set) var discos: [Disco] = []
@@ -19,11 +19,11 @@ public final class MonitorDeDiscos: ObservableObject {
     }
 
     deinit {
-        // Sem isto o DiskArbitration chamaria o callback com o ponteiro de um monitor que já não existe.
+        // Without this DiskArbitration would call the callback with the pointer of a monitor that no longer exists.
         DASessionUnscheduleFromRunLoop(sessao, CFRunLoopGetMain(), CFRunLoopMode.defaultMode.rawValue)
     }
 
-    /// Registra os callbacks (agendados na run loop principal). Os discos já presentes chegam como "appeared".
+    /// Registers the callbacks (scheduled on the main run loop). Disks already present arrive as "appeared".
     public func iniciar() {
         guard !iniciado else { return }
         iniciado = true
@@ -58,7 +58,7 @@ public final class MonitorDeDiscos: ObservableObject {
         agendarRecarga()
     }
 
-    /// Junta vários eventos seguidos (um disco novo gera dezenas) numa recarga só.
+    /// Merges several events in a row (a new disk generates dozens) into a single reload.
     private func agendarRecarga() {
         guard !recargaPendente else { return }
         recargaPendente = true
@@ -70,7 +70,7 @@ public final class MonitorDeDiscos: ObservableObject {
         }
     }
 
-    /// Relê tudo (também usado em intervalo, para atualizar o espaço livre).
+    /// Re-reads everything (also used on an interval, to refresh the free space).
     public func recarregar() {
         var novos: [Disco] = []
         for (_, disco) in discosDA {
@@ -87,15 +87,15 @@ public final class MonitorDeDiscos: ObservableObject {
 
     func discoDA(_ bsd: String) throws -> DADisk {
         guard let d = DADiskCreateFromBSDName(kCFAllocatorDefault, sessao, bsd) else {
-            throw ErroDeDisco(texto: "Disco \(bsd) não encontrado.")
+            throw ErroDeDisco(texto: "Disk \(bsd) not found.")
         }
         return d
     }
 }
 
-// MARK: - Ações (montar, desmontar, ejetar)
+// MARK: - Actions (mount, unmount, eject)
 
-/// Caixa que leva a continuação até o callback em C.
+/// Box that carries the continuation to the C callback.
 private final class CaixaRetorno {
     let continuacao: CheckedContinuation<Void, Error>
     init(_ c: CheckedContinuation<Void, Error>) { continuacao = c }
@@ -126,11 +126,11 @@ extension MonitorDeDiscos {
         recarregar()
     }
 
-    /// Desmonta o disco inteiro (todas as partições) e ejeta.
+    /// Unmounts the whole disk (all partitions) and ejects.
     public func ejetar(_ bsd: String, forcar: Bool = false) async throws {
         let disco = try discoDA(bsd)
         guard let inteiro = DADiskCopyWholeDisk(disco) else {
-            throw ErroDeDisco(texto: "Não achei o disco inteiro de \(bsd).")
+            throw ErroDeDisco(texto: "Could not find the whole disk of \(bsd).")
         }
         let opcoes = kDADiskUnmountOptionWhole | (forcar ? kDADiskUnmountOptionForce : 0)
         try await desmontar(disco: inteiro, opcoes: opcoes)

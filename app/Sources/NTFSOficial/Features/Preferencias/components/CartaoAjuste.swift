@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Cartão de uma seção dos Ajustes: cabeçalho (ícone, título, subtítulo) e as linhas embaixo.
-/// Com `recolhivel`, o cabeçalho vira um botão com chevron que abre/fecha as linhas.
+/// Card for a Settings section: header (icon, title, subtitle) and the rows below.
+/// With `recolhivel`, the header becomes a button with a chevron that opens/closes the rows.
 struct CartaoAjuste<Conteudo: View>: View {
     let icone: String
     let titulo: String
@@ -62,7 +62,7 @@ struct CartaoAjuste<Conteudo: View>: View {
     }
 }
 
-/// Uma linha de ajuste: título e descrição cinza à esquerda, o controle à direita.
+/// A settings row: title and gray description on the left, the control on the right.
 struct LinhaAjuste<Controle: View>: View {
     let titulo: String
     let descricao: String

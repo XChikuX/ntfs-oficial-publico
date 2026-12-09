@@ -1,9 +1,9 @@
 import AppKit
 
-/// Alertas nativos (NSAlert): servem tanto para a janela quanto para o menu, que não tem janela própria.
+/// Native alerts (NSAlert): they serve both the window and the menu, which has no window of its own.
 @MainActor
 enum Alertas {
-    /// Alerta informativo, com área de detalhes opcional (saída das ferramentas).
+    /// Informational alert, with an optional details area (tool output).
     static func informar(titulo: String, texto: String, detalhes: String? = nil, aviso: Bool = false) {
         let alerta = NSAlert()
         alerta.messageText = titulo
@@ -25,7 +25,7 @@ enum Alertas {
         alerta.runModal()
     }
 
-    /// Pergunta com botão de confirmação (opcionalmente vermelho). true = confirmou.
+    /// Question with a confirmation button (optionally red). true = confirmed.
     static func confirmar(titulo: String, texto: String, botao: String, destrutivo: Bool) -> Bool {
         let alerta = NSAlert()
         alerta.messageText = titulo
@@ -38,8 +38,8 @@ enum Alertas {
         return alerta.runModal() == .alertFirstButtonReturn
     }
 
-    /// Depois da janela de senha do macOS o app ficava oculto (visto em 17/10/2026: `visible = false` 1 s depois da
-    /// senha), e o alerta aparecia escondido. Mostra o app de novo antes de qualquer alerta.
+    /// After the macOS password prompt the app stayed hidden (seen on 17/10/2026: `visible = false` 1 s after the
+    /// password), and the alert appeared hidden. Shows the app again before any alert.
     private static func trazerParaFrente() {
         NSApp.unhide(nil)
         NSApp.activate(ignoringOtherApps: true)

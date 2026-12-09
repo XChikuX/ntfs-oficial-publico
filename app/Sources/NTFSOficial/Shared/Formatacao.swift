@@ -1,7 +1,7 @@
 import Foundation
 import NTFSOficialMotor
 
-/// Textos derivados de um `Disco` (tamanhos, motivo, linha de estado).
+/// Texts derived from a `Disco` (sizes, reason, status line).
 enum Formatacao {
     static func bytes(_ n: UInt64?) -> String {
         guard let n else { return "—" }
@@ -23,7 +23,7 @@ enum Formatacao {
         }
     }
 
-    /// O que fazer para gravar (os mesmos textos do Verificar); nil quando não há o que explicar.
+    /// What to do to get write access (the same texts as Verify); nil when there is nothing to explain.
     static func explicacao(_ m: MotivoSoLeitura?) -> String? {
         switch m {
         case .hibernado: return Texto.t(.verHibernado)
@@ -33,7 +33,7 @@ enum Formatacao {
         }
     }
 
-    /// "só leitura — Windows hibernado" ou só "só leitura".
+    /// "read-only — Windows hibernated" or just "read-only".
     static func soLeituraComMotivo(_ d: Disco) -> String {
         if let m = motivo(d.motivoSoLeitura) { return Texto.t(.menuSoLeitura, m) }
         return Texto.t(.listaSoLeitura)
@@ -44,7 +44,7 @@ enum Formatacao {
         return d.soLeitura ? Texto.t(.listaSoLeitura) : Texto.t(.listaGravacao)
     }
 
-    /// Subtítulo da lista lateral: "NTFS · 960 GB", mais o estado quando não está em gravação normal.
+    /// Sidebar subtitle: "NTFS · 960 GB", plus the state when it is not in normal read-write.
     static func subtituloLista(_ d: Disco) -> String {
         var partes = ["NTFS", bytes(d.tamanhoTotal)]
         if !d.montado { partes.append(Texto.t(.listaNaoMontado)) }
@@ -52,12 +52,12 @@ enum Formatacao {
         return partes.joined(separator: " · ")
     }
 
-    /// Nome do sistema de arquivos como aparece nos detalhes.
+    /// File system name as it appears in the details.
     static func sistema(_ d: Disco) -> String {
         d.usaNTFSOficial ? Texto.t(.sistemaOficial) : d.tipoDeSistema == "ntfs" ? Texto.t(.sistemaApple) : "NTFS"
     }
 
-    /// Porcentagem usada (0–100) ou nil se não houver como calcular.
+    /// Percentage used (0–100) or nil if it cannot be computed.
     static func porcentagemUsada(_ d: Disco) -> Double? {
         guard let usado = d.usado, let total = d.tamanhoTotal, total > 0 else { return nil }
         return min(1, Double(usado) / Double(total))

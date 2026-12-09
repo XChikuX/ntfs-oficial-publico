@@ -6,12 +6,12 @@
  
 -#define OSXFUSE_KPI_VERSION FUSE_PP_CAT(VERSION_MAJOR, .0.0)
 +/*
-+ * ntfsoficial: KPI fixa (KPI_MINIMO de scripts/config.sh), nunca a do SDK. VERSION_MAJOR vem do
-+ * libkern/version.h de quem compila: com o SDK do macOS 27 o kext saiu pedindo 27.0.0 e só carregava
-+ * no macOS 27 (0.2.0, 19/10/2026). O Tuxera declara 9.0.0 (docs/planos/KEXT_SO_CARREGA_NO_MACOS_27_2026-10-19.md).
++ * ntfsoficial: fixed KPI (KPI_MINIMO from scripts/config.sh), never the SDK's. VERSION_MAJOR comes from
++ * the builder's libkern/version.h: with the macOS 27 SDK the kext came out asking for 27.0.0 and only loaded
++ * on macOS 27 (0.2.0, 19/10/2026). Tuxera declares 9.0.0 (docs/planos/KEXT_SO_CARREGA_NO_MACOS_27_2026-10-19.md).
 + */
 +#ifndef NTFSOFICIAL_KPI_MINIMO
-+#error "passar NTFSOFICIAL_KPI_MINIMO (scripts/compilar-kext.sh, KPI_MINIMO do config.sh)"
++#error "pass NTFSOFICIAL_KPI_MINIMO (scripts/compilar-kext.sh, KPI_MINIMO from config.sh)"
 +#endif
 +#define OSXFUSE_KPI_VERSION NTFSOFICIAL_KPI_MINIMO
  -->

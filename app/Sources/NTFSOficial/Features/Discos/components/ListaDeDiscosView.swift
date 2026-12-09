@@ -1,10 +1,9 @@
 import SwiftUI
 import NTFSOficialMotor
 
-/// Lateral do Gerenciador: marca no topo, lista de dispositivos e rodapé com Ajustes e a versão.
+/// Manager sidebar: brand at the top, device list and a footer with Settings and the version.
 struct ListaDeDiscosView: View {
     @ObservedObject var estado: EstadoApp
-    @ObservedObject private var idioma = Idioma.shared
     @Binding var selecao: String?
 
     var body: some View {

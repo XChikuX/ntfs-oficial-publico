@@ -1,77 +1,77 @@
-# App NTFS Oficial (fase 2)
+# NTFS Oficial app (phase 2)
 
-App de barra de menus em SwiftUI (macOS 14+), sem ícone no Dock. Desenho aprovado em
-[`design/DESIGN_FASE2_APP.md`](../design/DESIGN_FASE2_APP.md). O app **não mexe no driver**: lista discos, chama ações
-e mostra estado. Versão lida do `CFBundleShortVersionString` do Info.plist (desde a 0.2.3; `Config.versao` em `app/Sources/NTFSOficial/Shared/Config.swift`).
+SwiftUI menu bar app (macOS 14+), with no Dock icon. Design approved in
+[`design/DESIGN_FASE2_APP.md`](../design/DESIGN_FASE2_APP.md). The app **does not touch the driver**: it lists disks, calls actions
+and shows state. Version read from the Info.plist `CFBundleShortVersionString` (since 0.2.3; `Config.versao` in `app/Sources/NTFSOficial/Shared/Config.swift`).
 
-## Estrutura (`app/`, pacote Swift sem dependências externas)
+## Structure (`app/`, Swift package with no external dependencies)
 
-| Alvo | O que tem |
+| Target | What it has |
 |---|---|
-| `NTFSOficialMotor` (sem SwiftUI, testável) | `Discos/` (DiskArbitration: `MonitorDeDiscos`, `Disco`, montar/desmontar/ejetar com "forçar"), `Ferramentas/` (`Administrador`, `CaminhosDriver`, `OperacoesDeDisco` = verificar/reparar/formatar, `ValidacaoNome`, `InterpretacaoProbe`), `Preferencias/` (plist do driver), `Conflitos/` (outros drivers NTFS) |
-| `NTFSOficial` (app) | `App/` (entrada, `EstadoApp`, `--listar`), `Features/Menu`, `Discos`, `Formatar`, `Preferencias`, `Avisos` (alertas NSAlert), `Shared/Config.swift`, `Shared/Texto.swift` (pt-BR e inglês em código) |
-| `NTFSOficialMotorTests` | 18 testes (identificador de disco válido incluído): nome de volume (3 formatos), escape do comando de administrador, preferências (plist de teste), conflitos (pasta temporária), códigos do probe, arquivo de motivo, classificação NTFS; um teste com imagem de disco (opcional) |
+| `NTFSOficialMotor` (no SwiftUI, testable) | `Discos/` (DiskArbitration: `MonitorDeDiscos`, `Disco`, mount/unmount/eject with "force"), `Ferramentas/` (`Administrador`, `CaminhosDriver`, `OperacoesDeDisco` = verify/repair/format, `ValidacaoNome`, `InterpretacaoProbe`), `Preferencias/` (driver plist), `Conflitos/` (other NTFS drivers) |
+| `NTFSOficial` (app) | `App/` (entry, `EstadoApp`, `--listar`), `Features/Menu`, `Discos`, `Formatar`, `Preferencias`, `Avisos` (NSAlert alerts), `Shared/Config.swift`, `Shared/Texto.swift` (English strings in code) |
+| `NTFSOficialMotorTests` | 18 tests (valid disk identifier included): volume name (3 formats), escaping of the administrator command, preferences (test plist), conflicts (temporary folder), probe codes, reason file, NTFS classification; one test with a disk image (optional) |
 
-## Como funciona
+## How it works
 
-- **Lista de discos:** `MonitorDeDiscos` registra os callbacks do DiskArbitration na run loop principal e publica `[Disco]`.
-  Entra se o tipo for `ntfsoficial`/`ntfs`; não montado só se o conteúdo for `Windows_NTFS` (o GUID `EBD0A0A2…` é de
-  exFAT/FAT também, então sozinho não basta). Espaço e só leitura vêm do `statfs`. O motivo do só leitura vem de
-  `/private/var/tmp/ntfsoficial/<disco>.motivo` (escrito pelo despachante de montagem); só leitura com tipo `ntfs`
-  (Apple) = "outro driver". Motivos (`MotivoSoLeitura` em `Disco.swift`): `hibernado`, `cache-windows` (Inicialização rápida do Windows, novo na 0.2.3) e `sujo`. A lista é relida a cada 15 s (`Config.intervaloAtualizacao`) para atualizar o espaço livre.
-- **Selo e explicação no detalhe do disco:** o selo de só leitura mostra o motivo ("Só leitura — Inicialização rápida do
-  Windows" / "Windows Fast Startup" no caso novo). Embaixo do selo há uma linha de explicação (`.callout`, cor
-  secundária, `Formatacao.explicacao`) com o mesmo texto do Verificar: `verHibernado`, `verCacheWindows` (manda usar
-  Reiniciar no Windows ou `powercfg /h off`) e `verSujo`.
-- **Versão:** `Config.versao` lê o Info.plist do app, que o `scripts/montar-app.sh` grava com a `VERSAO` de
-  `scripts/config.sh`; no `swift run` (sem Info.plist) aparece "dev". Até a 0.2.2 era fixa e o rodapé mostrava 0.1.1.
-- **Montar/desmontar/ejetar:** DiskArbitration, sem senha. Se falhar, o alerta mostra o texto do dissenter e oferece
-  "Forçar" (botão vermelho).
-- **Verificar:** desmonta, roda como administrador `ntfs-3g.probe --readwrite` + `ntfsrecover -n` (só se o probe disser
-  sujo) + `ntfsfix -n`, interpreta (0 limpo, 14 hibernado ou cache do Windows, 15 sujo, outro = erro), remonta. Não
-  altera o disco.
-- **Reparar:** pede confirmação, desmonta, `ntfsrecover` (reaplica o journal do Windows) e, se ele der certo ou o
-  journal não estava sujo, `ntfsfix`; remonta. Hibernado: recusa sem alterar nada. Desde 18/10/2026 **sem** o
-  `ntfsfix -d`: o `ntfsfix` marca o volume para o `chkdsk` do Windows, e limpar essa marca escondia o problema (o
-  driver não precisa dela para montar). O `ntfsrecover` tem limite de 60 s (`alarm 60`), porque pode entrar em laço
-  com um journal estranho. Não é um `chkdsk`; para dano sério, o alerta manda usar `chkdsk /f` no Windows.
-- **Formatar:** NTFS com o nosso `mkntfs -Q -F -L` (administrador); exFAT e FAT32 com `diskutil eraseVolume` (sem
-  administrador, e o próprio `diskutil` desmonta/remonta). A folha exige marcar a caixa e nome válido.
-- **Administrador:** `NSAppleScript` com `do shell script … with administrator privileges` (senha padrão do macOS, sem
-  serviço fixo). Roda na thread principal, então a janela do app fica parada enquanto a senha está aberta.
-- **Preferências do driver:** lê `/Library/Preferences/com.danielmanske.ntfsoficial.plist` (sem o arquivo: padrões);
-  "Aplicar" grava todas as chaves num `defaults write … && …` só (uma senha). Valem para o próximo disco montado.
-  Desde 18/10/2026: recuperação automática com padrão ligado (reaplica o journal do Windows) e o ajuste de nomes
-  estilo SFM (`EnableSFMConversions`, ver `docs/modulos/metadados-e-nomes.md`).
-- **Avisos:** ao abrir e quando a lista muda, `Conflitos.detectar()` procura Tuxera, Paragon e macFUSE+ntfs-3g; o alerta
-  sai uma vez por sessão.
-- **Telas (redesenho de 17/10/2026, telas-alvo em `identidade/telas/`):** Gerenciador com lateral (símbolo + nome,
-  "Dispositivos", atalho para Ajustes) e detalhe em cartões (`Features/Discos/components/`: armazenamento, detalhes
-  técnicos recolhíveis, manutenção com "Outras ações" = desmontar/formatar). Ajustes com lateral que rola até o cartão
-  (`Features/Preferencias/components/`) e rodapé Cancelar/Aplicar alterações. A janela de Ajustes fica viva entre
-  aberturas (o `onAppear` não roda de novo); ao fechar, ela volta ao topo e descarta o que não foi aplicado.
-- **Ícones:** `montar-app.sh` copia de `identidade/` para `Contents/Resources` o `AppIcon.icns` (`CFBundleIconFile`),
-  `BarraTemplate.png`/`@2x` (barra de menus, imagem template; com disco só leitura, `IconeBarra` desenha um "!" no
-  canto) e `simbolo-colorido.png`. Sem os arquivos (`swift run`), cai para os SF Symbols.
-- **Idioma:** `Texto.t(.chave)`; cada idioma é um `switch` exaustivo (faltou tradução = erro de compilação). Escolha em
-  `UserDefaults` ("idioma"). O título da janela do Gerenciador só muda de idioma ao reabrir o app (o do conteúdo muda na hora).
+- **Disk list:** `MonitorDeDiscos` registers the DiskArbitration callbacks on the main run loop and publishes `[Disco]`.
+  A disk is included if its type is `ntfsoficial`/`ntfs`; unmounted only if the content is `Windows_NTFS` (the GUID `EBD0A0A2…` is also
+  used by exFAT/FAT, so it is not enough on its own). Space and read-only come from `statfs`. The reason for read-only comes from
+  `/private/var/tmp/ntfsoficial/<disk>.motivo` (written by the mount dispatcher); read-only with type `ntfs`
+  (Apple) = "other driver". Reasons (`MotivoSoLeitura` in `Disco.swift`): `hibernado`, `cache-windows` (Windows Fast Startup, new in 0.2.3) and `sujo`. The list is re-read every 15 s (`Config.intervaloAtualizacao`) to refresh the free space.
+- **Badge and explanation in the disk detail:** the read-only badge shows the reason ("Read-only — Windows Fast
+  Startup" in the new case). Under the badge there is an explanation line (`.callout`, secondary
+  color, `Formatacao.explicacao`) with the same text as Verify: `verHibernado`, `verCacheWindows` (tells you to use
+  Restart in Windows or `powercfg /h off`) and `verSujo`.
+- **Version:** `Config.versao` reads the app's Info.plist, which `scripts/montar-app.sh` writes with the `VERSAO` from
+  `scripts/config.sh`; under `swift run` (no Info.plist) it shows "dev". Up to 0.2.2 it was fixed and the footer showed 0.1.1.
+- **Mount/unmount/eject:** DiskArbitration, no password. If it fails, the alert shows the dissenter's text and offers
+  "Force" (red button).
+- **Verify:** unmounts, runs as administrator `ntfs-3g.probe --readwrite` + `ntfsrecover -n` (only if the probe says
+  dirty) + `ntfsfix -n`, interprets (0 clean, 14 hibernated or Windows cache, 15 dirty, other = error), remounts. It does not
+  change the disk.
+- **Repair:** asks for confirmation, unmounts, `ntfsrecover` (replays the Windows journal) and, if that works or the
+  journal was not dirty, `ntfsfix`; remounts. Hibernated: refuses without changing anything. Since 18/10/2026 **without**
+  `ntfsfix -d`: `ntfsfix` marks the volume for Windows `chkdsk`, and clearing that mark hid the problem (the
+  driver does not need it to mount). `ntfsrecover` has a 60 s limit (`alarm 60`), because it can loop
+  on an odd journal. It is not a `chkdsk`; for serious damage, the alert says to use `chkdsk /f` in Windows.
+- **Format:** NTFS with our `mkntfs -Q -F -L` (administrator); exFAT and FAT32 with `diskutil eraseVolume` (no
+  administrator, and `diskutil` itself unmounts/remounts). The sheet requires ticking the box and a valid name.
+- **Administrator:** `NSAppleScript` with `do shell script … with administrator privileges` (standard macOS password prompt, no
+  permanent service). It runs on the main thread, so the app window stays frozen while the password prompt is open.
+- **Driver preferences:** reads `/Library/Preferences/com.danielmanske.ntfsoficial.plist` (no file: defaults);
+  "Apply" writes all the keys in a single `defaults write … && …` (one password). They apply to the next disk mounted.
+  Since 18/10/2026: automatic recovery defaults to on (replays the Windows journal) and there is the SFM-style names
+  setting (`EnableSFMConversions`, see `docs/modulos/metadados-e-nomes.md`).
+- **Warnings:** on opening and when the list changes, `Conflitos.detectar()` looks for Tuxera, Paragon and macFUSE+ntfs-3g; the alert
+  appears once per session.
+- **Screens (redesign of 17/10/2026, target screens in `identidade/telas/`):** Manager with a sidebar (symbol + name,
+  "Devices", shortcut to Settings) and a detail view in cards (`Features/Discos/components/`: storage, collapsible technical
+  details, maintenance with "Other actions" = unmount/format). Settings with a sidebar that scrolls to the card
+  (`Features/Preferencias/components/`) and a Cancel/Apply changes footer. The Settings window stays alive between
+  openings (`onAppear` does not run again); on closing, it goes back to the top and discards what was not applied.
+- **Icons:** `montar-app.sh` copies from `identidade/` into `Contents/Resources` the `AppIcon.icns` (`CFBundleIconFile`),
+  `BarraTemplate.png`/`@2x` (menu bar, template image; with a read-only disk, `IconeBarra` draws a "!" in the
+  corner) and `simbolo-colorido.png`. Without the files (`swift run`), it falls back to SF Symbols.
+- **Language:** the app is English only. `Texto.t(.key)` returns the string from an exhaustive `switch` (a missing string is a
+  compile error).
 
-## Comandos
+## Commands
 
 ```bash
-cd app && swift build            # compila
-cd app && swift test             # testes (18; 1 pula sem imagem)
-NTFS_OFICIAL_TESTE_IMAGEM=<imagem em build/teste/> swift test   # inclui o teste com disco anexado
-bash scripts/montar-app.sh       # release + build/out/NTFS Oficial.app (Info.plist, assinatura ad-hoc)
-build/out/NTFS\ Oficial.app/Contents/MacOS/NTFSOficial --listar  # diagnóstico: imprime os discos NTFS e sai
+cd app && swift build            # build
+cd app && swift test             # tests (18; 1 skips without an image)
+NTFS_OFICIAL_TESTE_IMAGEM=<image in build/teste/> swift test   # includes the test with an attached disk
+bash scripts/montar-app.sh       # release + build/out/NTFS Oficial.app (Info.plist, ad-hoc signature)
+build/out/NTFS\ Oficial.app/Contents/MacOS/NTFSOficial --listar  # diagnostics: prints the NTFS disks and exits
 ```
 
-## Limites
+## Limits
 
-- Fluxos que pedem senha (verificar, reparar, formatar NTFS, aplicar preferências) e a interface gráfica não foram
-  exercitados em teste automático: só o código e os comandos montados (testes puros).
-- Disco NTFS **não montado** em partição GPT só aparece se o macOS informar `Windows_NTFS`; partição GPT com o GUID
-  genérico fica fora (pode ser exFAT).
-- "Abrir ao iniciar a sessão" usa `SMAppService.mainApp`, que exige o app instalado em `/Applications` (o instalador copia).
-- O ícone da barra com aviso ("!") e o modo escuro não foram conferidos na tela.
-- Não há atualizador, licença nem "Relatar problema" (fora de escopo).
+- Flows that ask for a password (verify, repair, format NTFS, apply preferences) and the graphical interface were not
+  exercised in an automated test: only the code and the assembled commands (pure tests).
+- An **unmounted** NTFS disk on a GPT partition only appears if macOS reports `Windows_NTFS`; a GPT partition with the generic
+  GUID is left out (it may be exFAT).
+- "Open at login" uses `SMAppService.mainApp`, which requires the app installed in `/Applications` (the installer copies it).
+- The menu bar icon with a warning ("!") and dark mode were not checked on screen.
+- There is no updater, license screen or "Report a problem" (out of scope).

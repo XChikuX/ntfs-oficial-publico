@@ -1,7 +1,7 @@
 import SwiftUI
 import NTFSOficialMotor
 
-/// Ações dos botões (janela) e dos itens (menu). Mostram progresso e o resultado num alerta.
+/// Button actions (window) and item actions (menu). They show progress and the result in an alert.
 extension EstadoApp {
     private func executando(_ texto: Chave, _ corpo: @escaping () async -> Void) {
         guard operacaoEmAndamento == nil else { return }

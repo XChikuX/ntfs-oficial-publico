@@ -1,27 +1,27 @@
 #!/bin/bash
-# Compila a parte que roda fora do kernel, com os nomes de scripts/config.sh:
-#   libfuse 2 (osxfuse/fuse) estática -> driver lowntfs-3g e ntfsprogs (NTFS-3G) -> load_ e mount_ntfsoficial
-# Universal (ARQUITETURAS_USUARIO em config.sh). Instala só dentro de build/ (nada no sistema). Precisa de: autoconf automake libtool pkg-config (Homebrew).
+# Builds the part that runs outside the kernel, with the names from scripts/config.sh:
+#   static libfuse 2 (osxfuse/fuse) -> lowntfs-3g driver and ntfsprogs (NTFS-3G) -> load_ and mount_ntfsoficial
+# Universal (ARQUITETURAS_USUARIO in config.sh). Installs only inside build/ (nothing on the system). Needs: autoconf automake libtool pkg-config (Homebrew).
 set -euo pipefail
 source "$(dirname "$0")/config.sh"
 [ "${PULAR_PREPARO:-0}" = 1 ] || bash "${RAIZ}/scripts/preparar-fontes.sh"
 
-# gnu17: o código de 2018 usa casts no estilo antigo (int(*)()), que no C23 (padrão do clang novo) viram erro
+# gnu17: the 2018 code uses old-style casts (int(*)()), which become errors in C23 (the new clang default)
 CFLAGS_COMUM="-std=gnu17 -mmacosx-version-min=${MACOS_MINIMO} -O2"
 
-rodar() {  # rodar <log> <comando...>: mostra só os erros se falhar
+rodar() {  # rodar <log> <command...>: shows only the errors if it fails
     local log="$1"; shift
     if ! "$@" >> "${log}" 2>&1; then
-        echo "ERRO em: $*  (log: ${log})"
+        echo "ERROR in: $*  (log: ${log})"
         grep -E '(error|ERROR)[: ]' "${log}" | grep -v -E '^\s*(/\S+/clang|builtin-|cd )' | cut -c1-300 | sort -u | tail -20
         exit 1
     fi
 }
 
-# O autotools não aceita vários -arch no configure, então libfuse + NTFS-3G são compilados uma vez por
-# arquitetura, em cópias separadas dos fontes (build/src-<arq>) e com prefixo próprio (build/prefix-<arq>).
-# --host diz ao configure que é compilação cruzada: ele não tenta rodar os programas de teste (que, para
-# x86_64, só rodariam via Rosetta).
+# Autotools does not accept several -arch in configure, so libfuse + NTFS-3G are built once per
+# architecture, in separate copies of the sources (build/src-<arch>) and with their own prefix (build/prefix-<arch>).
+# --host tells configure this is a cross build: it does not try to run the test programs (which, for
+# x86_64, would only run through Rosetta).
 LOG_FUSE="${BUILD}/libfuse.log"; : > "${LOG_FUSE}"
 LOG_NTFS="${BUILD}/ntfs-3g.log"; : > "${LOG_NTFS}"
 BUILD_TRIPLA="$(uname -m | sed 's/arm64/aarch64/')-apple-darwin"
@@ -30,15 +30,15 @@ for ARQ in ${ARQUITETURAS_USUARIO}; do
     SRC="${BUILD}/src-${ARQ}"
     PREFIXO="${BUILD}/prefix-${ARQ}"
     CFLAGS_BASE="${CFLAGS_COMUM} -arch ${ARQ}"
-    echo "==> [${ARQ}] copiando fontes para ${SRC}"
+    echo "==> [${ARQ}] copying sources to ${SRC}"
     mkdir -p "${SRC}"
     rsync -a --delete "${FONTES}/osxfuse/" "${SRC}/osxfuse/"
     rsync -a --delete "${FONTES}/ntfs-3g/" "${SRC}/ntfs-3g/"
     rm -rf "${PREFIXO}"
 
-    echo "==> [${ARQ}] libfuse (estática)"
+    echo "==> [${ARQ}] libfuse (static)"
     cd "${SRC}/osxfuse/fuse"
-    # O makeconf.sh do osxfuse cria um config.rpath vazio que o gettext novo recusa; os passos dele, com -fi:
+    # osxfuse's makeconf.sh creates an empty config.rpath that the new gettext refuses; its steps, with -fi:
     rodar "${LOG_FUSE}" glibtoolize -c
     rodar "${LOG_FUSE}" autoreconf -fi
     rodar "${LOG_FUSE}" env CFLAGS="${CFLAGS_BASE} -D_DARWIN_USE_64_BIT_INODE -I${SRC}/osxfuse/common" LDFLAGS="-arch ${ARQ}" \
@@ -50,12 +50,12 @@ for ARQ in ${ARQUITETURAS_USUARIO}; do
     echo "==> [${ARQ}] NTFS-3G (driver lowntfs-3g + ntfsprogs)"
     cd "${SRC}/ntfs-3g"
     rodar "${LOG_NTFS}" ./autogen.sh
-    # A libfuse entra estática (como o Tuxera faz com a libtuxera_ntfs); por isso as variáveis
-    # FUSE_MODULE_* no lugar do pkg-config. Sem criptografia e sem plugins.
-    # ac_cv_header_libintl_h=no: no Mac Intel o Homebrew fica em /usr/local, e o configure achava o libintl.h do
-    # gettext (/usr/local/include), que troca setlocale por libintl_setlocale sem linkar a libintl (e ela só
-    # existe em x86_64): o arm64 não linkava (19/10/2026, Hackintosh). No chip Apple (/opt/homebrew) o cabeçalho
-    # não é achado: assim os dois Macs geram o mesmo binário (a 0.2.0 usa o setlocale do sistema).
+    # libfuse is linked statically (like Tuxera does with libtuxera_ntfs); that is why the variables
+    # FUSE_MODULE_* instead of pkg-config. No cryptography and no plugins.
+    # ac_cv_header_libintl_h=no: on an Intel Mac Homebrew lives in /usr/local, and configure found gettext's libintl.h
+    # (/usr/local/include), which swaps setlocale for libintl_setlocale without linking libintl (and it only
+    # exists for x86_64): arm64 did not link (19/10/2026, Hackintosh). On Apple silicon (/opt/homebrew) the header
+    # is not found: this way both Macs produce the same binary (0.2.0 uses the system's setlocale).
     rodar "${LOG_NTFS}" env ac_cv_header_libintl_h=no \
         FUSE_MODULE_CFLAGS="-I${PREFIXO}/include/osxfuse/fuse -D_FILE_OFFSET_BITS=64 -D_DARWIN_USE_64_BIT_INODE" \
         FUSE_MODULE_LIBS="${PREFIXO}/lib/libosxfuse.a -liconv" \
@@ -76,7 +76,7 @@ for p in load_osxfuse mount_osxfuse; do
         SYMROOT="${SAIDA}/support" OBJROOT="${BUILD}/obj/support" build
 done
 
-echo "==> ${NOME}.util (detecção e montagem pelo macOS)"
+echo "==> ${NOME}.util (detection and mounting by macOS)"
 mkdir -p "${SAIDA}/bin"
 ARCHS_CLANG=(); for ARQ in ${ARQUITETURAS_USUARIO}; do ARCHS_CLANG+=(-arch "${ARQ}"); done
 clang -std=gnu17 -O2 -Wall -Wextra -Werror "${ARCHS_CLANG[@]}" -mmacosx-version-min="${MACOS_MINIMO}" \
@@ -84,9 +84,9 @@ clang -std=gnu17 -O2 -Wall -Wextra -Werror "${ARCHS_CLANG[@]}" -mmacosx-version-
     -DPACOTE_FS="\"${PACOTE_FS}\"" -DPREFERENCIAS="\"${PREFERENCIAS}\"" \
     "${RAIZ}"/ferramentas/ntfsoficial_util/*.c -framework CoreFoundation -o "${SAIDA}/bin/${NOME}.util"
 
-echo "==> Juntando em ${SAIDA}/bin (lipo -create das arquiteturas: ${ARQUITETURAS_USUARIO})"
+echo "==> Merging into ${SAIDA}/bin (lipo -create of the architectures: ${ARQUITETURAS_USUARIO})"
 mkdir -p "${SAIDA}/bin"
-universal() {  # universal <caminho relativo ao src-<arq>> <nome de saída>
+universal() {  # universal <path relative to src-<arch>> <output name>
     local entradas=()
     for ARQ in ${ARQUITETURAS_USUARIO}; do entradas+=("${BUILD}/src-${ARQ}/$1"); done
     lipo -create "${entradas[@]}" -output "${SAIDA}/bin/$2"
@@ -95,6 +95,6 @@ universal ntfs-3g/src/lowntfs-3g "${NOME}"
 for f in mkntfs ntfsfix ntfslabel ntfsls ntfsinfo ntfsrecover; do universal "ntfs-3g/ntfsprogs/${f}" "${f}"; done
 universal ntfs-3g/src/ntfs-3g.probe ntfs-3g.probe
 cp "${SAIDA}/support/Release/load_${NOME}" "${SAIDA}/support/Release/mount_${NOME}" "${SAIDA}/bin/"
-# lipo invalida a assinatura: assinar de novo, sempre depois de juntar
+# lipo invalidates the signature: sign again, always after merging
 for f in "${SAIDA}"/bin/*; do codesign -f -s "${ASSINATURA}" "$f" 2>/dev/null; done
 ls -1 "${SAIDA}/bin"

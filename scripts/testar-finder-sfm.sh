@@ -1,6 +1,6 @@
 #!/bin/bash
-# Testa, sem sudo, os patches 0007 (metadados do Finder: chflags, data de criação, nome do volume) e 0008 (nomes SFM).
-# Usa o driver compilado em build/src-arm64 (ou DRV=caminho) montado direto como usuário, numa imagem de disco de teste.
+# Tests, without sudo, patches 0007 (Finder metadata: chflags, creation date, volume name) and 0008 (SFM names).
+# Uses the driver built in build/src-arm64 (or DRV=path) mounted directly as the user, on a test disk image.
 # Uso: scripts/testar-finder-sfm.sh
 set -uo pipefail
 R="$(cd "$(dirname "$0")/.." && pwd)"
@@ -9,7 +9,7 @@ T="${R}/build/teste/finder"; M="${T}/mp"; mkdir -p "${M}"
 UID_=$(id -u); GID_=$(id -g)
 
 cat > "${T}/xt.c" <<'CEOF'
-/* xt crtime <arq> <segundos> | xt volname <ponto> <nome> : data de criação e nome do volume via setattrlist */
+/* xt crtime <file> <seconds> | xt volname <mount point> <name> : creation date and volume name via setattrlist */
 #include <sys/attr.h>
 #include <unistd.h>
 #include <stdio.h>
@@ -38,19 +38,19 @@ P="$(hdiutil attach -nomount "${T}/f.dmg" 2>/dev/null | awk '/Microsoft Basic Da
 "${BIN}/mkntfs" -Q -L ROTULO "${P}" > /dev/null 2>&1
 montar() {
     "${DRV}" "${P}" "${M}" -o "local,uid=${UID_},gid=${GID_},norecover${1:+,$1}" 2>&1 | tail -3; sleep 1
-    mount | grep -q " on ${M} " || { echo "montagem falhou: abortando (nada foi gravado fora do volume)"; hdiutil detach -quiet "${P%s*}"; exit 1; }
+    mount | grep -q " on ${M} " || { echo "mount failed: aborting (nothing was written outside the volume)"; hdiutil detach -quiet "${P%s*}"; exit 1; }
 }
 desmontar() { umount "${M}"; sleep 1; }
 
-echo "==> A: flags do Finder"
+echo "==> A: Finder flags"
 montar
 echo x > "${M}/arq"; chflags hidden "${M}/arq"; ls -lO "${M}/arq"
-mkdir "${M}/pasta"; chflags uchg "${M}/pasta"; ls -ldO "${M}/pasta"      # diretório nunca fica imutável
-echo y > "${M}/ro"; chflags uchg "${M}/ro"; ls -lO "${M}/ro"; rm -f "${M}/ro" 2>&1 | head -1   # apagar deve dar erro de permissão
-stat -f 'criação: %B %SB' "${M}/arq"; "${T}/xt" crtime "${M}/arq" 1000000000; stat -f 'criação depois: %B %SB' "${M}/arq"
+mkdir "${M}/pasta"; chflags uchg "${M}/pasta"; ls -ldO "${M}/pasta"      # a directory never ends up immutable
+echo y > "${M}/ro"; chflags uchg "${M}/ro"; ls -lO "${M}/ro"; rm -f "${M}/ro" 2>&1 | head -1   # deleting should give a permission error
+stat -f 'creation: %B %SB' "${M}/arq"; "${T}/xt" crtime "${M}/arq" 1000000000; stat -f 'creation after: %B %SB' "${M}/arq"
 desmontar
 "${BIN}/ntfsinfo" -F /arq "${P}" | grep -i "flags\|HIDDEN"
-montar; ls -lO "${M}/arq"; stat -f 'criação após remontar: %B' "${M}/arq"
+montar; ls -lO "${M}/arq"; stat -f 'creation after remount: %B' "${M}/arq"
 "${T}/xt" volname "${M}" "NOVO NOME"; desmontar; "${BIN}/ntfslabel" "${P}"
 
 echo "==> B: nomes SFM"
@@ -61,6 +61,6 @@ montar sfmconv; ls "${M}"; desmontar
 montar nosfmconv; ls "${M}"; desmontar
 montar windows_names; touch "${M}/a:b" 2>&1 | head -1; desmontar
 
-echo "==> ntfsck do Tuxera (101 = sem erro)"
+echo "==> Tuxera's ntfsck (101 = no error)"
 "${R}/build/rea/bin/ntfsck_2027.0.1_arm64" -s -P "${P}"; echo "ntfsck: $?"
 hdiutil detach -quiet "${P%s*}"

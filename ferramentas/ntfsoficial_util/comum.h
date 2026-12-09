@@ -1,14 +1,14 @@
 /*
  * NTFS Oficial — ntfsoficial.util / mount_ntfsoficial
  *
- * O macOS (DiskArbitration) chama este programa com dois nomes:
- *   ntfsoficial.util -p <disco> <removable|fixed> <readonly|writable>   detecção (probe)
- *   mount_ntfsoficial [-o opções]... <dispositivo> <ponto de montagem>   montagem
- *   ntfsoficial.util -v|-q|-r|-y <dispositivo>                          Utilitário de Disco (verificar/reparar)
- *   newfs_ntfsoficial [-v rótulo] <dispositivo>                         formatar
- * Mesmo desenho do tuxera_ntfs.util (analisado com o REA, docs/design/REFERENCIA_TUXERA.md).
+ * macOS (DiskArbitration) calls this program under two names:
+ *   ntfsoficial.util -p <disk> <removable|fixed> <readonly|writable>   detection (probe)
+ *   mount_ntfsoficial [-o options]... <device> <mount point>           mounting
+ *   ntfsoficial.util -v|-q|-r|-y <device>                              Disk Utility (verify/repair)
+ *   newfs_ntfsoficial [-v label] <device>                              format
+ * Same design as tuxera_ntfs.util (analyzed with REA, docs/design/REFERENCIA_TUXERA.md).
  *
- * Os nomes e caminhos chegam por -D na compilação (scripts/config.sh):
+ * The names and paths arrive via -D at compile time (scripts/config.sh):
  *   NOME, IDENTIFICADOR, PACOTE_FS, PREFERENCIAS
  */
 #ifndef NTFSOFICIAL_COMUM_H
@@ -18,7 +18,7 @@
 #include <stddef.h>
 
 #ifndef NOME
-#error "compilar com -DNOME=... (ver scripts/compilar-usuario.sh)"
+#error "compile with -DNOME=... (see scripts/compilar-usuario.sh)"
 #endif
 
 #define SUPORTE              PACOTE_FS "/Contents/Resources/Support"
@@ -31,50 +31,50 @@
 #define MKNTFS               SUPORTE "/mkntfs"
 #define LOAD_KEXT            SUPORTE "/load_" NOME
 
-/* Quanto esperar o volume aparecer depois de o driver retornar. O tuxera_ntfs_wait espera 15 s (REA). */
+/* How long to wait for the volume to appear after the driver returns. tuxera_ntfs_wait waits 15 s (REA). */
 #define ESPERA_MONTAGEM_SEGUNDOS  15
-/* Limite para o ntfsrecover: com um journal estranho ele pode ficar em laço infinito (visto com uma imagem
- * de teste), e o macOS ficaria esperando a montagem. Passou disso, o disco monta só para leitura. */
+/* Limit for ntfsrecover: with an odd journal it can loop forever (seen with a test image),
+ * and macOS would wait for the mount. Past that, the disk mounts read-only. */
 #define LIMITE_RECUPERACAO_SEGUNDOS  60
-/* Limite para o load_ntfsoficial na detecção: com o kext certo já carregado ele volta na hora; sem kext, o
- * KextManager pode demorar (pedido de aprovação). Passou disso, o disco fica para o NTFS da Apple. */
+/* Limit for load_ntfsoficial during detection: with the right kext already loaded it returns at once; with no kext,
+ * KextManager can take a while (approval prompt). Past that, the disk is left to Apple's NTFS. */
 #define LIMITE_LOAD_SEGUNDOS  30
-/* Dono dos arquivos quando o macOS não manda uid=/gid=: 99, o "desconhecido". O kernel mostra 99 como quem está
- * olhando (xnu, kpi_vfs.c, vnode_attr_handle_uid_and_gid), então cada pessoa vê os arquivos como seus, mesmo com o
- * disco montado antes do login. É o que o Tuxera faz com adaptiveuid/adaptivegid (REA). */
+/* Owner of the files when macOS does not send uid=/gid=: 99, the "unknown" one. The kernel shows 99 as whoever is
+ * looking (xnu, kpi_vfs.c, vnode_attr_handle_uid_and_gid), so each person sees the files as their own, even with the
+ * disk mounted before login. It is what Tuxera does with adaptiveuid/adaptivegid (REA). */
 #define DONO_DESCONHECIDO  99
 
-/* Respostas ao macOS (sys/loadable_fs.h); como código de saída viram 255, 254... */
+/* Replies to macOS (sys/loadable_fs.h); as an exit code they become 255, 254... */
 #define RESPOSTA_RECONHECIDO      (-1)  /* FSUR_RECOGNIZED */
 #define RESPOSTA_NAO_RECONHECIDO  (-2)  /* FSUR_UNRECOGNIZED */
 #define RESPOSTA_IO_FALHOU        (-4)  /* FSUR_IO_FAIL */
 #define RESPOSTA_INVALIDO         (-6)  /* FSUR_INVAL */
 
-/* Códigos do NTFS-3G (include/ntfs-3g/volume.h), os mesmos que o driver do Tuxera devolve */
+/* NTFS-3G codes (include/ntfs-3g/volume.h), the same ones Tuxera's driver returns */
 #define NTFS_OK                 0
 #define NTFS_CORROMPIDO         13
 #define NTFS_HIBERNADO          14
 #define NTFS_DESMONTAGEM_SUJA   15
 
-/* Código de saída de "falhou" na verificação/reparo, o mesmo que o tuxera_ntfs.util devolve (_op_verify: 8) */
+/* Exit code for "failed" in verify/repair, the same as tuxera_ntfs.util returns (_op_verify: 8) */
 #define SAIDA_VERIFICACAO_FALHOU  8
 
 /* --- preferencias.c --- */
 typedef struct {
-    bool desligado;            /* DisableDriver: não reconhece nenhum disco */
+    bool desligado;            /* DisableDriver: does not recognize any disk */
     bool normalizacao;         /* EnableNormalization: nomes Unicode NFD <-> NFC (nfconv) */
     bool recuperacao;          /* EnableAutomaticRecovery: reaplica o journal do Windows (ntfsrecover) antes de montar */
-    bool sfm;                  /* EnableSFMConversions: nomes com : * ? " < > | gravados como caracteres SFM (sfmconv) */
-    bool cache;                /* EnableCaching: gravação assíncrona com o cache do macOS (nosyncwrites) */
-    bool raw;                  /* EnableRawDevices: montar por /dev/rdiskN (mais rápido; padrão do Tuxera) */
-    int  modo_xattr;           /* XattrMode: 0 nenhum, 1 auto_xattr, 2 atributos nativos (padrão) */
-    long iosize;               /* IOSize: bytes por operação (o Tuxera usa 1 MiB) */
+    bool sfm;                  /* EnableSFMConversions: names with : * ? " < > | stored as SFM characters (sfmconv) */
+    bool cache;                /* EnableCaching: asynchronous writes with the macOS cache (nosyncwrites) */
+    bool raw;                  /* EnableRawDevices: mount through /dev/rdiskN (faster; Tuxera's default) */
+    int  modo_xattr;           /* XattrMode: 0 none, 1 auto_xattr, 2 native attributes (default) */
+    long iosize;               /* IOSize: bytes per operation (Tuxera uses 1 MiB) */
     bool depurar;              /* LoggingLevel >= 2 */
 } preferencias_t;
 
 void preferencias_ler(preferencias_t *p);
 
-/* --- controle.c: arquivos de controle na raiz do próprio disco --- */
+/* --- controle.c: control files at the root of the disk itself --- */
 typedef struct {
     bool desligar_driver;      /* /.NTFS-Oficial/disable-driver (ou o /.Tuxera-NTFS/ equivalente) */
     bool sem_normalizacao;     /* /.NTFS-Oficial/disable-normalization */
@@ -84,40 +84,40 @@ typedef struct {
 void controle_ler(const char *dispositivo, controle_t *c);
 
 /* --- executar.c --- */
-/* Roda um programa (argv[0] = caminho), espera e devolve o código de saída (ou -1).
- * Se saida != NULL, guarda até tamanho-1 bytes de stdout+stderr. */
+/* Runs a program (argv[0] = path), waits and returns the exit code (or -1).
+ * If saida != NULL, stores up to tamanho-1 bytes of stdout+stderr. */
 int executar(char *const argv[], char *saida, size_t tamanho);
-/* Igual, mas mata o programa se passar de "segundos" (0 = sem limite) e devolve -1. */
+/* Same, but kills the program if it exceeds "segundos" (0 = no limit) and returns -1. */
 int executar_limite(char *const argv[], char *saida, size_t tamanho, int segundos);
-/* Igual a executar, mas guarda só o stdout (stderr para /dev/null): quando a saída é um dado, como o rótulo. */
+/* Same as executar, but stores only stdout (stderr to /dev/null): for when the output is data, such as the label. */
 int executar_so_stdout(char *const argv[], char *saida, size_t tamanho);
 
-/* --- registro.c: log unificado do macOS (subsistema IDENTIFICADOR) --- */
+/* --- registro.c: unified macOS log (subsystem IDENTIFICADOR) --- */
 void registro_iniciar(bool depurar);
 void registro(const char *formato, ...) __attribute__((format(printf, 1, 2)));
 void registro_erro(const char *formato, ...) __attribute__((format(printf, 1, 2)));
 
-/* --- aviso.c: janela de aviso para a pessoa (não bloqueia a montagem) --- */
+/* --- aviso.c: notice window for the user (does not block the mount) --- */
 void aviso_mostrar(const char *titulo, const char *mensagem);
 
-/* --- recuperar.c: journal sujo (Windows não desmontou direito) --- */
+/* --- recuperar.c: dirty journal (Windows did not unmount properly) --- */
 typedef enum {
-    SUJEIRA_NENHUMA,           /* probe 0 (ou outro erro que não é do journal): nada a recuperar */
+    SUJEIRA_NENHUMA,           /* probe 0 (or another error that is not the journal's): nothing to recover */
     SUJEIRA_HIBERNADO,         /* hiberfil.sys de verdade: NUNCA mexer no journal */
-    SUJEIRA_JOURNAL,           /* 15: transações confirmadas que o Windows não completou */
-    SUJEIRA_CACHE_WINDOWS      /* 14 sem hiberfil: journal 2.0, metadados no cache do Windows (inicialização rápida) */
+    SUJEIRA_JOURNAL,           /* 15: committed transactions that Windows did not complete */
+    SUJEIRA_CACHE_WINDOWS      /* 14 without hiberfil: journal 2.0, metadata in the Windows cache (Fast Startup) */
 } sujeira_t;
 
-/* Roda ntfs-3g.probe --readwrite e classifica. codigo e saida (opcionais) devolvem o resultado do probe. */
+/* Runs ntfs-3g.probe --readwrite and classifies. codigo and saida (optional) return the probe result. */
 sujeira_t recuperar_classificar(const char *dispositivo, int *codigo, char *saida, size_t tamanho);
-/* Roda o ntfsrecover (replay do journal; simular = true: -n, não grava). Devolve o código de saída
- * (0 = ok; -1 = não rodou ou passou do limite de tempo). */
+/* Runs ntfsrecover (journal replay; simular = true: -n, does not write). Returns the exit code
+ * (0 = ok; -1 = did not run or timed out). */
 int recuperar_journal(const char *dispositivo, bool simular, char *saida, size_t tamanho);
 
 /* --- detectar.c / montar.c / utilitario.c --- */
 int detectar(int argc, char *argv[]);
 int montar(int argc, char *argv[]);
-/* Utilitário de Disco: operacao = 'v' verificar, 'q' rápido, 'r' reparar. args = o que veio depois da opção. */
+/* Disk Utility: operacao = 'v' verify, 'q' quick, 'r' repair. args = what came after the option. */
 int utilitario_verificar_reparar(char operacao, int argc, char *argv[]);
 int utilitario_formatar(int argc, char *argv[]);
 

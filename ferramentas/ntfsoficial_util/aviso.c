@@ -1,6 +1,6 @@
 /*
- * Aviso para a pessoa (CFUserNotification, o mesmo recurso do tuxera_ntfs_confirm_mount).
- * Não espera resposta: a montagem segue (por exemplo, só para leitura) e o aviso explica por quê.
+ * Notice for the user (CFUserNotification, the same facility as tuxera_ntfs_confirm_mount).
+ * Does not wait for an answer: mounting goes on (for example, read-only) and the notice explains why.
  */
 #include "comum.h"
 

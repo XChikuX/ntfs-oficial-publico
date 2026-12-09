@@ -1,59 +1,101 @@
-# Metadados do Finder e nomes com caracteres proibidos no Windows
+# Finder metadata, names with characters that Windows forbids, and upper/lower case
 
-Dois patches do driver (18/10/2026), a partir da conferência com o Ghidra no driver do Tuxera
-(`docs/design/REFERENCIA_TUXERA.md` seção 14). Código próprio sobre o NTFS-3G aberto.
+Two driver patches (18/10/2026), from the check with Ghidra on Tuxera's driver
+(`docs/design/REFERENCIA_TUXERA.md` section 14). Our own code on top of the open NTFS-3G.
 
-## Metadados do Finder — `driver/patches/0007-metadados-do-finder.patch`
+## Finder metadata — `driver/patches/0007-metadados-do-finder.patch`
 
-| NTFS | macOS | Observação |
+| NTFS | macOS | Note |
 |---|---|---|
-| Oculto | `hidden` (`UF_HIDDEN`): o Finder esconde | `$RECYCLE.BIN`, `System Volume Information`, `desktop.ini` somem do Finder |
-| Somente leitura, em arquivo | `uchg` (`UF_IMMUTABLE`): cadeado; gravar e apagar dão erro de permissão, como no Windows | |
-| Somente leitura, em pasta | nada | **Diferente do Tuxera**, que põe o cadeado também. O Windows usa esse atributo em pastas personalizadas (com `desktop.ini`) e não impede gravar; com o cadeado o macOS recusaria criar arquivos na pasta |
-| Sem o atributo Arquivo | `arch` (`SF_ARCHIVED`) | só fora de diretório, como o Tuxera |
-| Data de criação | `st_birthtime` (`stat -f %B`), e gravada de volta (`setattrlist`, cópia pelo Finder) | |
-| Data de backup | sempre 0 | o NTFS não tem; o Tuxera guarda no stream `AFP_AfpInfo` (pendente) |
-| Rótulo do volume | `setvolname` no driver (até 128 caracteres; volume só leitura recusa) + `kext/patches/0005-renomear-volume.patch` | Sem o 0005, `setattrlist(ATTR_VOL_NAME)` dá *Invalid argument* (testado em 18/10/2026): o kext não anunciava `VOL_CAP_INT_VOL_RENAME` (estava comentado, "Not yet"). O `fuse_vfsop_setattr` do kext já tratava o nome e mandava `FUSE_SETVOLNAME`; o 0005 só liga o anúncio quando o driver implementa. Kext 0.1.1: exige aprovar e reiniciar |
+| Hidden | `hidden` (`UF_HIDDEN`): the Finder hides it | `$RECYCLE.BIN`, `System Volume Information`, `desktop.ini` disappear from the Finder |
+| Read-only, on a file | `uchg` (`UF_IMMUTABLE`): lock; writing and deleting give a permission error, as in Windows | |
+| Read-only, on a folder | nothing | **Different from Tuxera**, which sets the lock too. Windows uses this attribute on customized folders (with `desktop.ini`) and it does not prevent writing; with the lock macOS would refuse to create files in the folder |
+| Without the Archive attribute | `arch` (`SF_ARCHIVED`) | only outside directories, like Tuxera |
+| Creation date | `st_birthtime` (`stat -f %B`), and written back (`setattrlist`, copy by the Finder) | |
+| Backup date | always 0 | NTFS has none; Tuxera stores it in the `AFP_AfpInfo` stream (pending) |
+| Volume label | `setvolname` in the driver (up to 128 characters; a read-only volume refuses) + `kext/patches/0005-renomear-volume.patch` | Without 0005, `setattrlist(ATTR_VOL_NAME)` gives *Invalid argument* (tested on 18/10/2026): the kext did not advertise `VOL_CAP_INT_VOL_RENAME` (it was commented out, "Not yet"). The kext's `fuse_vfsop_setattr` already handled the name and sent `FUSE_SETVOLNAME`; 0005 only turns the advertisement on when the driver implements it. Kext 0.1.1: requires approving and restarting |
 
-- `chflags hidden|nohidden|uchg|nouchg` grava de volta nos atributos NTFS. Bits sem equivalente (`nodump`, `opaque`)
-  são ignorados; o Tuxera recusa o pedido inteiro nesse caso.
-- Registros de sistema do NTFS (MFT < 16) não ganham nem perdem flags.
-- Implementação: `getstat` chama `ntfs_fuse_getstat_finder`; o macOS usa `setattr_x` (a libfuse prefere ao
-  `setattr`), que reaproveita o corpo do `setattr` (modo, dono, tamanho, datas) e trata flags e datas extras;
-  `getxtimes` e `setvolname` (o kext só os usa se o INIT anunciar `FUSE_XTIMES`/`FUSE_VOL_RENAME`,
+- `chflags hidden|nohidden|uchg|nouchg` writes back to the NTFS attributes. Bits with no equivalent (`nodump`, `opaque`)
+  are ignored; Tuxera refuses the whole request in that case.
+- NTFS system records (MFT < 16) neither gain nor lose flags.
+- Implementation: `getstat` calls `ntfs_fuse_getstat_finder`; macOS uses `setattr_x` (libfuse prefers it over
+  `setattr`), which reuses the body of `setattr` (mode, owner, size, dates) and handles the extra flags and dates;
+  `getxtimes` and `setvolname` (the kext only uses them if INIT advertises `FUSE_XTIMES`/`FUSE_VOL_RENAME`,
   `fuse_internal.c:1939-1946`).
 
-## Nomes estilo SFM — `driver/patches/0008-nomes-sfm.patch`
+## SFM-style names — `driver/patches/0008-nomes-sfm.patch`
 
-O Windows proíbe `" * : < > ? \ |` e os caracteres de controle em nomes; o macOS aceita (e o `/` do Finder é `:`
-por baixo). Com a opção `sfmconv`, esses caracteres são gravados na área privada do Unicode, no formato do Services
-for Macintosh — o mesmo do Tuxera e do compartilhamento SMB do macOS. No Windows aparecem como símbolos diferentes,
-mas o arquivo abre normalmente.
+Windows forbids `" * : < > ? \ |` and control characters in names; macOS accepts them (and the Finder's `/` is `:`
+underneath). With the `sfmconv` option, those characters are stored in the Unicode private area, in the Services
+for Macintosh format — the same as Tuxera and macOS SMB sharing. In Windows they appear as different symbols,
+but the file opens normally.
 
-| No Mac | No disco |
+| On the Mac | On disk |
 |---|---|
 | 0x01–0x1F | U+F001–U+F01F |
-| `"` `*` `:` `<` `>` `?` `\` `\|` | U+F020 a U+F027, nessa ordem |
-| U+F8FF (símbolo da Apple) | U+F02A |
-| `.` ou espaço no **fim** do nome | U+F029 / U+F028 |
+| `"` `*` `:` `<` `>` `?` `\` `\|` | U+F020 to U+F027, in that order |
+| U+F8FF (Apple symbol) | U+F02A |
+| `.` or space at the **end** of the name | U+F029 / U+F028 |
 
-- A troca é simétrica (a tabela do Tuxera, extraída do binário dele: FUN_100046e80/46f50, tabelas em 0x10006b450
-  e 0x10004d548); um nome vai e volta igual.
-- Vale para nomes de arquivo e pasta (lookup, criar, renomear, apagar, listar). Não vale para destino de link
-  simbólico, nomes de xattr nem o rótulo.
-- `.` e `..` nunca são trocados. Aplicada antes da checagem de `windows_names`.
-- Preferência `EnableSFMConversions` (padrão 1, como o Tuxera): o util passa `sfmconv` e não passa
-  `windows_names`. Desligada: `nosfmconv,windows_names` (nomes com esses caracteres são recusados, como antes).
-  No driver a opção vem desligada.
+- The swap is symmetric (Tuxera's table, extracted from its binary: FUN_100046e80/46f50, tables at 0x10006b450
+  and 0x10004d548); a name goes and comes back identical.
+- **A new name that cannot make the round trip is refused** (`driver/patches/0010-sfm-recusa-nome-sem-volta.patch`,
+  10/12/2026): with `sfmconv`, creating a file, folder, symlink or link, or renaming to a name that contains
+  U+F001–U+F027 anywhere, or U+F028/U+F029 as the last character, gives *Invalid argument*. Before, the symmetric
+  swap wrote such a name to disk with the real forbidden character (`lit` U+F022 `x` became `lit:x`, which Windows
+  cannot open), and U+F028/U+F029 at the end collided with a name really ending in a space or dot. U+F02A and
+  U+F8FF still swap with each other and come back identical. Looking up, opening, changing, deleting and renaming
+  away from a name keep the symmetric swap, so files that already have `:` and the like on disk (made on Linux,
+  for example; shown on the Mac with U+F022 etc.) keep working. Finding #9 of
+  [the fuse-t test](../testes/2026-12-10_driver-no-fuse-t.md).
+- It applies to file and folder names (lookup, create, rename, delete, list). It does not apply to symbolic link
+  targets, xattr names or the label.
+- `.` and `..` are never swapped. Applied before the `windows_names` check.
+- `EnableSFMConversions` preference (default 1, like Tuxera): the util passes `sfmconv` and does not pass
+  `windows_names`. Turned off: `nosfmconv,windows_names` (names with those characters are refused, as before).
+  In the driver the option is off by default.
 
-## Teste
+## Upper and lower case — `driver/patches/0011-maiusculas-sem-diferenca.patch`
 
-`bash scripts/testar-finder-sfm.sh` (sem sudo, com imagem de disco): flags, data de criação, rótulo, nomes SFM no
-disco (`ntfsls`) e `ntfsck` do Tuxera. Regressão à parte: `python3 -I scripts/estresse.py <pasta_vazia> <volume> 1500`,
-com e sem `sfmconv`.
+Since 10/12/2026 the volume is **case-insensitive and case-preserving**, like Windows, Tuxera and APFS: `Report.txt`
+and `report.txt` are the same file, and the name keeps the case it was created with. Before, the driver used the
+POSIX namespace and both names could exist side by side (finding #3 of
+[the fuse-t test](../testes/2026-12-10_driver-no-fuse-t.md)); Windows then shows two files and opens only one.
 
-Resultado em 18/10/2026 (driver de `build/out`, imagem de disco): `hidden` aparece, persiste e vira HIDDEN no NTFS;
-pasta não fica imutável; arquivo somente leitura vira `uchg` e `rm` dá *Operation not permitted*; data de criação lida,
-gravada e mantida; nomes SFM vão e voltam e aparecem na área privada pelo `ntfsls`; sem `sfmconv`, `windows_names`
-recusa `a:b`; `ntfsck` do Tuxera 101 (sem erro). Estresse de 1500 operações sem divergência no dispositivo de bloco
-com e sem `sfmconv` e no raw com `sfmconv`. Renomear o volume falhou (ver tabela).
+- `montar.c` always passes NTFS-3G's `ignore_case` option: lookups compare names through the volume's `$UpCase`
+  table.
+- Upstream `ignore_case` lists every name in lower case. 0011 lists the names as stored on macOS (`libntfs-3g/dir.c`).
+- With `ignore_case` the driver sets `FUSE_CASE_INSENSITIVE` in INIT; the kext then clears `VOL_CAP_FMT_CASE_SENSITIVE`
+  (`fuse_vfsops.c:821`) and answers `pathconf(_PC_CASE_SENSITIVE)` with 0 (`fuse_vnops.c:2686`).
+- **Case-only rename** (`Report.txt` → `report.txt`): both names designate the same inode. The generic "target
+  exists" path moved the target aside, removed it, linked the source name and removed the old name, which resolved to
+  the new one, so **the file was deleted**. 0011 renames through a temporary name instead (link temp, remove old, link
+  new, remove temp: the file always keeps a name). Two hard links of the same file renamed onto each other is a no-op,
+  as POSIX `rename(2)` says.
+- A folder made on Linux may hold names that differ only by case (`Foo`, `foo`): both are listed, and a lookup reaches
+  one of them; the other stays reachable from Linux or Windows.
+
+Over fuse-t (no kext) the case-only rename never reaches the driver: fuse-t does not report case-insensitivity, so
+the Mac's NFS client sees source and target as the same file and does nothing. With the kext, macOS knows the
+volume is case-insensitive and sends the rename. **The rename path has not been run against the kext yet.**
+
+## Names longer than 255 bytes — `driver/patches/0009-nomes-longos-no-macos.patch`
+
+NTFS allows 255 UTF-16 units; macOS allows 255 UTF-8 bytes (`MAXNAMLEN`; the kext fails the whole listing with *EIO*
+for a longer name, `fuse_internal.c:908`). Upstream NTFS-3G cuts longer names to 255 bytes in `readdir`, even in the
+middle of a character (85+ CJK characters, an emoji at the cut), giving the kernel invalid UTF-8. Since 10/12/2026
+the cut backs off to a whole character. The shortened name still cannot be opened (lookup refuses names of 256
+bytes or more and the shortened one does not exist on disk), but the rest of the folder lists normally. Finding #1
+of [the fuse-t test](../testes/2026-12-10_driver-no-fuse-t.md).
+
+## Test
+
+`bash scripts/testar-finder-sfm.sh` (no sudo, with a disk image): flags, creation date, label, SFM names on
+disk (`ntfsls`) and Tuxera's `ntfsck`. Separate regression: `python3 -I scripts/estresse.py <empty_folder> <volume> 1500`,
+with and without `sfmconv`.
+
+Result on 18/10/2026 (driver from `build/out`, disk image): `hidden` shows up, persists and becomes HIDDEN in NTFS;
+a folder does not become immutable; a read-only file becomes `uchg` and `rm` gives *Operation not permitted*; creation date read,
+written and kept; SFM names go and come back and show up in the private area through `ntfsls`; without `sfmconv`, `windows_names`
+refuses `a:b`; Tuxera's `ntfsck` 101 (no error). Stress test of 1500 operations with no divergence on the block device
+with and without `sfmconv` and on raw with `sfmconv`. Renaming the volume failed (see the table).

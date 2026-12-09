@@ -1,5 +1,5 @@
 /*
- * Log no sistema unificado do macOS. Para ver:
+ * Log in the macOS unified logging system. To view it:
  *   log show --last 10m --predicate 'subsystem == "com.danielmanske.ntfsoficial"' --info --debug
  */
 #include "comum.h"

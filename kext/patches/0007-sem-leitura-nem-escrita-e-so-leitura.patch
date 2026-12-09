@@ -5,12 +5,12 @@
           * calls to VNOP_OPEN and VNOP_CLOSE do match up
           * even with this fudging.
 +         *
-+         * ntfsoficial: sem FREAD e sem FWRITE é sempre só leitura, nunca panic. O kernel tira os dois bits
-+         * de quem abre com O_EVTONLY e ligou IOPOL_VFS_DISALLOW_RW_FOR_O_EVTONLY (open1, vfs_syscalls.c):
-+         * o smbd do compartilhamento de arquivos abre assim (0x208000 = O_SYMLINK | O_EVTONLY) e o
-+         * Hackintosh reiniciava quando outro Mac abria um disco NTFS pela rede (20/10/2026). O Tuxera faz o
-+         * mesmo no open (FUN_0000ea2c, 0xeb24-0xeb44) e no close (FUN_0000bfc8), sem panic; open e close
-+         * caem no mesmo fufh, então as contagens continuam casando.
++         * ntfsoficial: without FREAD and without FWRITE it is always read-only, never a panic. The kernel clears both bits
++         * for whoever opens with O_EVTONLY and turned on IOPOL_VFS_DISALLOW_RW_FOR_O_EVTONLY (open1, vfs_syscalls.c):
++         * file sharing's smbd opens like this (0x208000 = O_SYMLINK | O_EVTONLY) and the
++         * Hackintosh restarted when another Mac opened an NTFS disk over the network (20/10/2026). Tuxera does the
++         * same in open (FUN_0000ea2c, 0xeb24-0xeb44) and close (FUN_0000bfc8), with no panic; open and close
++         * land on the same fufh, so the counts still match.
           */
 -        if (fflags == 0) {
 -            return FUFH_RDONLY;

@@ -1,6 +1,6 @@
 /*
- * Arquivos de controle na raiz do próprio disco NTFS, lidos sem montar (ntfsls -f <disco> --path <arquivo>).
- * Mesma ideia do Tuxera (/.Tuxera-NTFS/...); os do Tuxera também são respeitados, para quem já os criou.
+ * Control files at the root of the NTFS disk itself, read without mounting (ntfsls -f <disk> --path <file>).
+ * Same idea as Tuxera (/.Tuxera-NTFS/...); Tuxera's are also honored, for people who already created them.
  */
 #include "comum.h"
 
@@ -28,7 +28,7 @@ void controle_ler(const char *dispositivo, controle_t *c)
     c->desligar_driver  = qualquer(dispositivo, "disable-driver");
     c->sem_normalizacao = qualquer(dispositivo, "disable-normalization");
     c->sem_cache        = qualquer(dispositivo, "disable-caching");
-    if (c->desligar_driver)  registro("controle: disable-driver encontrado em %s", dispositivo);
-    if (c->sem_normalizacao) registro("controle: disable-normalization encontrado em %s", dispositivo);
-    if (c->sem_cache)        registro("controle: disable-caching encontrado em %s", dispositivo);
+    if (c->desligar_driver)  registro("control: disable-driver found on %s", dispositivo);
+    if (c->sem_normalizacao) registro("control: disable-normalization found on %s", dispositivo);
+    if (c->sem_cache)        registro("control: disable-caching found on %s", dispositivo);
 }

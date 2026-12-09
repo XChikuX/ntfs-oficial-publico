@@ -1,11 +1,10 @@
 import SwiftUI
 import NTFSOficialMotor
 
-/// Folha de confirmação do Formatar. O botão vermelho só habilita com a caixa marcada e o nome válido.
+/// Format confirmation sheet. The red button is only enabled with the box checked and a valid name.
 struct FormatarView: View {
     let disco: Disco
     let confirmar: (String, FormatoVolume) -> Void
-    @ObservedObject private var idioma = Idioma.shared
     @Environment(\.dismiss) private var fechar
     @State private var nome: String
     @State private var formato: FormatoVolume = .ntfs

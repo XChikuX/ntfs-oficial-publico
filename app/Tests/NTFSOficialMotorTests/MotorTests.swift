@@ -10,7 +10,7 @@ final class ValidacaoNomeTests: XCTestCase {
         XCTAssertEqual(ValidacaoNome.validar("", formato: .ntfs), .vazio)
     }
     func testExFAT() {
-        XCTAssertNil(ValidacaoNome.validar("Meu disco", formato: .exfat))
+        XCTAssertNil(ValidacaoNome.validar("My disk", formato: .exfat))
         XCTAssertNil(ValidacaoNome.validar("12345678901", formato: .exfat))
         XCTAssertEqual(ValidacaoNome.validar("123456789012", formato: .exfat), .muitoLongo(maximo: 11))
         for c in "\"*/:<>?\\|" {
@@ -41,19 +41,19 @@ final class AdministradorTests: XCTestCase {
         let v = OperacoesDeDisco.comandoVerificar(bsd: "disk9s1")
         XCTAssertTrue(v.contains("'--readwrite' '/dev/disk9s1' 2>&1); p=$?; "))
         XCTAssertTrue(v.contains("echo \"probe=$p\""))
-        // ntfsrecover -n só com probe 14/15 e fora da hibernação; ntfsfix -n sempre; nada grava
+        // ntfsrecover -n only with probe 14/15 and outside hibernation; ntfsfix -n always; nothing writes
         XCTAssertTrue(v.contains("'/Library/Filesystems/ntfsoficial.fs/Contents/Resources/Support/ntfsrecover' '-n' '/dev/disk9s1'; echo \"recover=$?\""))
         XCTAssertTrue(v.contains("grep -qi hibernated"))
         XCTAssertTrue(v.hasSuffix("'/Library/Filesystems/ntfsoficial.fs/Contents/Resources/Support/ntfsfix' '-n' '/dev/disk9s1'; echo \"ntfsfix=$?\""))
         XCTAssertFalse(v.contains("'-d'"))
         XCTAssertFalse(v.contains("'-k'"))
         let r = OperacoesDeDisco.comandoReparar(bsd: "disk9s1")
-        // ntfsrecover (replay, com limite de 60 s) antes do ntfsfix; ntfsfix só se o replay deu 0; nunca -d nem -k
+        // ntfsrecover (replay, with a 60 s limit) before ntfsfix; ntfsfix only if the replay returned 0; never -d or -k
         let iRecover = try! XCTUnwrap(r.range(of: "ntfsrecover' '/dev/disk9s1'")).lowerBound
         let iFix = try! XCTUnwrap(r.range(of: "ntfsfix' '/dev/disk9s1'")).lowerBound
         XCTAssertLessThan(iRecover, iFix)
         XCTAssertTrue(r.contains("'alarm 60; exec @ARGV'"))
-        // ntfsfix só se o ntfsfix -n achar erro (num disco em ordem ele só deixaria a marca de "sujo")
+        // ntfsfix only if ntfsfix -n finds an error (on a healthy disk it would only leave the "dirty" mark)
         XCTAssertTrue(r.contains("if [ \"$r\" = 0 ]; then '/Library/Filesystems/ntfsoficial.fs/Contents/Resources/Support/ntfsfix' '-n' '/dev/disk9s1'"))
         XCTAssertTrue(r.contains("if [ \"$n\" != 0 ]; then '/Library/Filesystems/ntfsoficial.fs/Contents/Resources/Support/ntfsfix' '/dev/disk9s1'"))
         XCTAssertTrue(OperacoesDeDisco.reparoDeuCerto(saida: "probe=0\nntfsfix_n=0\n"))
@@ -77,7 +77,7 @@ final class PreferenciasTests: XCTestCase {
         XCTAssertEqual(p, PreferenciasDriver())
         XCTAssertEqual(p.enableRawDevices, 1)
         XCTAssertEqual(p.xattrMode, 2)
-        // como o Tuxera (REA): recuperação automática e conversão SFM ligadas por padrão
+        // like Tuxera (REA): automatic recovery and SFM conversion on by default
         XCTAssertEqual(p.enableAutomaticRecovery, 1)
         XCTAssertEqual(p.enableSFMConversions, 1)
     }
@@ -98,7 +98,7 @@ final class PreferenciasTests: XCTestCase {
         let p = PreferenciasDriver.ler(caminho: caminho)
         XCTAssertEqual(p.disableDriver, 1)
         XCTAssertEqual(p.enableRawDevices, 0)
-        XCTAssertEqual(p.enableCaching, 1)   // ausente = padrão
+        XCTAssertEqual(p.enableCaching, 1)   // absent = default
         XCTAssertEqual(p.xattrMode, 1)
     }
     func testComandoGravar() {
@@ -149,7 +149,7 @@ final class ProbeETMotivoTests: XCTestCase {
         XCTAssertEqual(InterpretacaoProbe.estado(codigo: 14), .hibernado)
         XCTAssertEqual(InterpretacaoProbe.estado(codigo: 15), .sujo)
         XCTAssertEqual(InterpretacaoProbe.estado(codigo: 3), .erro(codigo: 3))
-        // o 14 vale para hiberfil.sys e para o journal 2.0; a mensagem do probe separa
+        // 14 applies to hiberfil.sys and to the 2.0 journal; the probe message tells them apart
         XCTAssertEqual(InterpretacaoProbe.estado(codigo: 14, saida: "Windows is hibernated, refused to mount.\n"), .hibernado)
         XCTAssertEqual(InterpretacaoProbe.estado(codigo: 14, saida: "Hibernated non-system partition, refused to mount."), .hibernado)
         XCTAssertEqual(InterpretacaoProbe.estado(codigo: 14, saida: "Metadata kept in Windows cache, refused to mount.\n"), .cacheWindows)
@@ -202,16 +202,16 @@ final class ClassificacaoTests: XCTestCase {
     }
 }
 
-/// Teste com disco de verdade: só roda com NTFS_OFICIAL_TESTE_IMAGEM=<caminho de uma imagem de teste já criada
-/// em build/teste/>. Anexa (o driver monta), confere que o MonitorDeDiscos lista e desanexa no fim.
+/// Test with a real disk: only runs with NTFS_OFICIAL_TESTE_IMAGEM=<path of an already created test image
+/// in build/teste/>. Attaches it (the driver mounts), checks that MonitorDeDiscos lists it and detaches at the end.
 @MainActor
 final class MonitorComImagemTests: XCTestCase {
     func testListaImagemAnexada() async throws {
         guard let imagem = ProcessInfo.processInfo.environment["NTFS_OFICIAL_TESTE_IMAGEM"] else {
-            throw XCTSkip("defina NTFS_OFICIAL_TESTE_IMAGEM para rodar")
+            throw XCTSkip("set NTFS_OFICIAL_TESTE_IMAGEM to run")
         }
         let saida = try await OperacoesDeDisco.rodar("/usr/bin/hdiutil", ["attach", imagem])
-        // O hdiutil escreve avisos no stderr (que o rodar() junta): pega a 1ª linha que começa com /dev/.
+        // hdiutil writes warnings to stderr (which rodar() merges): take the first line that starts with /dev/.
         let linha = saida.split(separator: "\n").first { $0.hasPrefix("/dev/") }.map(String.init) ?? ""
         let inteiro = linha.split(whereSeparator: { $0 == " " || $0 == "\t" }).first.map(String.init) ?? ""
         XCTAssertFalse(inteiro.isEmpty, "attach falhou: \(saida)")
@@ -227,7 +227,7 @@ final class MonitorComImagemTests: XCTestCase {
         try await Task.sleep(nanoseconds: 2_000_000_000)
         print("discos:", monitor.discos.map(\.bsdName))
         XCTAssertTrue(monitor.discos.contains { $0.bsdName.hasPrefix(inteiro.replacingOccurrences(of: "/dev/", with: "")) },
-                      "a imagem NTFS deveria aparecer; achei \(monitor.discos.map(\.bsdName))")
+                      "the NTFS image should appear; found \(monitor.discos.map(\.bsdName))")
     }
 }
 

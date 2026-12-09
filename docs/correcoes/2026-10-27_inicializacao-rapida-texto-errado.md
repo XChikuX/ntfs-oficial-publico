@@ -1,85 +1,84 @@
-# Correção: disco com a Inicialização Rápida do Windows aparecia como "desconectado sem ejetar" (27/10/2026)
+# Fix: a disk with Windows Fast Startup showed up as "disconnected without ejecting" (27/10/2026)
 
-Versão 0.2.3. O kext continua 0.1.2: não precisa aprovar nem reiniciar. Conferência completa do Tuxera:
+Version 0.2.3. The kext stays 0.1.2: no approval or restart needed. Full Tuxera comparison:
 [../planos/CONFERENCIA_TUXERA_INICIALIZACAO_RAPIDA_2026-10-27.md](../planos/CONFERENCIA_TUXERA_INICIALIZACAO_RAPIDA_2026-10-27.md).
 
-## Sintoma
+## Symptom
 
-No Hackintosh (26 e 27/10/2026, app 0.2.2, kext 0.1.2), depois de usar **Desligar** no Windows com a Inicialização
-Rápida ligada, os 3 discos NTFS montaram só leitura (certo), mas o app mostrou "Só leitura — desconectado sem ejetar"
-(errado). Log do `ntfsoficial.util`:
+On the Hackintosh (26 and 27/10/2026, app 0.2.2, kext 0.1.2), after using **Shut down** in Windows with Fast Startup
+on, the 3 NTFS disks mounted read-only (right), but the app showed "Read-only — disconnected without ejecting"
+(wrong). `ntfsoficial.util` log:
 
 ```
-montar /dev/disk2s2: probe = 14 (cache do Windows)
-recuperar /dev/disk2s2: ntfsrecover = 1
+mount /dev/disk2s2: probe = 14 (Windows cache)
+recover /dev/disk2s2: ntfsrecover = 1
   ** Fast restart mode detected, data could be lost … --kill-fast-restart to bypass
-montar /dev/disk2s2 em /Volumes/DADOS 1 1TB: montado só para leitura (disco sujo)
+mount /dev/disk2s2 on /Volumes/DADOS 1 1TB: mounted read-only (dirty disk)
 ```
 
-Achado à parte: o rodapé e os Ajustes mostravam "0.1.1" com o app na 0.2.2.
+A separate finding: the footer and Settings showed "0.1.1" with the app at 0.2.2.
 
-## Causa
+## Cause
 
-1. O util classificou certo (journal `$LogFile` versão 2.0 = "cache do Windows"), mas o arquivo de motivo
-   `/private/var/tmp/ntfsoficial/<disco>.motivo` só aceitava "hibernado" ou "sujo" (`gravar_motivo` em
-   `ferramentas/ntfsoficial_util/montar.c`), e gravou "sujo". O app só conhecia esses dois
-   (`MotivoSoLeitura` em `app/Sources/NTFSOficialMotor/Discos/Disco.swift`) e mostrou o texto de "sujo".
-2. Nesse caso o util rodava o `ntfsrecover` toda vez, sabendo que ele recusa o 2.0 sem `-k`, e registrava erro
-   ("ntfsrecover = 1").
-3. O texto certo (`verCacheWindows`) só aparecia no resultado do **Verificar**, não no selo do disco.
-4. `Config.versao` (`app/Sources/NTFSOficial/Shared/Config.swift`) era fixa; o `Info.plist` do app instalado dizia 0.2.2.
+1. The util classified it right (`$LogFile` journal version 2.0 = "Windows cache"), but the reason file
+   `/private/var/tmp/ntfsoficial/<disk>.motivo` only accepted "hibernado" or "sujo" (`gravar_motivo` in
+   `ferramentas/ntfsoficial_util/montar.c`), and wrote "sujo". The app only knew those two
+   (`MotivoSoLeitura` in `app/Sources/NTFSOficialMotor/Discos/Disco.swift`) and showed the "dirty" text.
+2. In that case the util ran `ntfsrecover` every time, knowing it refuses 2.0 without `-k`, and logged an
+   error ("ntfsrecover = 1").
+3. The right text (`verCacheWindows`) only appeared in the result of **Verify**, not in the disk's badge.
+4. `Config.versao` (`app/Sources/NTFSOficial/Shared/Config.swift`) was fixed; the installed app's `Info.plist` said 0.2.2.
 
-## O que o Tuxera faz
+## What Tuxera does
 
-Reaplica o journal 2.0 (replay próprio, `ntfs_jnl_play`) e monta com gravação, sem avisar. Resumo, endereços e a conta
-estão na [conferência](../planos/CONFERENCIA_TUXERA_INICIALIZACAO_RAPIDA_2026-10-27.md).
+It replays the 2.0 journal (its own replay, `ntfs_jnl_play`) and mounts with write access, without warning. Summary, addresses and the arithmetic
+are in the [comparison](../planos/CONFERENCIA_TUXERA_INICIALIZACAO_RAPIDA_2026-10-27.md).
 
-**Decisão (27/10/2026, recomendação da conferência, seguida na correção que o Daniel pediu): aqui continua só leitura.** Em dual boot, o Windows retoma com os metadados antigos e
-pode ignorar ou sobrescrever o que o Mac gravou. O custo de ficar só leitura é usar Reiniciar no Windows.
+**Decision (27/10/2026, the comparison's recommendation, followed in the fix Daniel asked for): here it stays read-only.** With dual boot, Windows resumes with the old metadata and
+may ignore or overwrite what the Mac wrote. The cost of staying read-only is using Restart in Windows.
 
-## Correção
+## Fix
 
-- `montar.c`: motivo novo `MOTIVO_CACHE_WINDOWS`. No journal 2.0 (`SUJEIRA_CACHE_WINDOWS`) monta direto só leitura,
-  **sem rodar o `ntfsrecover`**, e grava `cache-windows`. Contrato do arquivo: `hibernado`, `cache-windows` ou `sujo`
-  (sem arquivo = montou com gravação). Quando o driver cai para só leitura sozinho, ou sai com 14, a saída "Metadata
-  kept in Windows cache" também vira `cache-windows` (`motivo_pela_saida`, `nome_do_motivo`).
-- Aviso do util: "O Windows foi desligado com a Inicialização rápida…", com o que fazer: no Windows, usar Reiniciar (não
-  Desligar) para vir ao Mac, ou desligar a Inicialização rápida (`powercfg /h off`, Prompt de Comando como
-  administrador) e usar Desligar. O aviso de "recuperação falhou" não fala mais do cache.
-- App: `MotivoSoLeitura.cacheWindows` (`cache-windows`); selo "Só leitura — Inicialização rápida do Windows" (inglês:
-  "Windows Fast Startup"); linha de explicação embaixo do selo no detalhe do disco (`DetalheDoDiscoView.swift`,
-  `.callout`, cor secundária) com o texto do Verificar para hibernado, Inicialização rápida e sujo
-  (`Formatacao.explicacao`); `verCacheWindows` revisado para mandar usar Reiniciar ou `powercfg /h off`.
-- `Config.versao` lê o `CFBundleShortVersionString` do Info.plist (gravado pelo `scripts/montar-app.sh` com a `VERSAO`
-  de `scripts/config.sh`); "dev" no `swift run`.
-- `scripts/testar-casos-especiais.sh` confere também o arquivo de motivo: hibernado → `hibernado`, sujo → `sujo`,
+- `montar.c`: new reason `MOTIVO_CACHE_WINDOWS`. On the 2.0 journal (`SUJEIRA_CACHE_WINDOWS`) it mounts read-only straight away,
+  **without running `ntfsrecover`**, and writes `cache-windows`. File contract: `hibernado`, `cache-windows` or `sujo`
+  (no file = mounted with write access). When the driver falls back to read-only by itself, or exits with 14, the output "Metadata
+  kept in Windows cache" also becomes `cache-windows` (`motivo_pela_saida`, `nome_do_motivo`).
+- Util warning: "Windows was shut down with Fast Startup…", with what to do: in Windows, use Restart (not
+  Shut down) to come to the Mac, or turn off Fast Startup (`powercfg /h off`, Command Prompt as
+  administrator) and use Shut down. The "recovery failed" warning no longer talks about the cache.
+- App: `MotivoSoLeitura.cacheWindows` (`cache-windows`); badge "Read-only — Windows Fast Startup"; an explanation line under the badge in the disk detail (`DetalheDoDiscoView.swift`,
+  `.callout`, secondary color) with the Verify text for hibernated, Fast Startup
+  and dirty (`Formatacao.explicacao`); `verCacheWindows` revised to say to use Restart or `powercfg /h off`.
+- `Config.versao` reads `CFBundleShortVersionString` from the Info.plist (written by `scripts/montar-app.sh` with the `VERSAO`
+  from `scripts/config.sh`); "dev" under `swift run`.
+- `scripts/testar-casos-especiais.sh` also checks the reason file: hibernated → `hibernado`, dirty → `sujo`,
   cache → `cache-windows`.
 
-## Como foi conferido
+## How it was checked
 
-Em 27/10/2026, no Mac principal (chip Apple, macOS 27, kext 0.1.2 carregado), sem instalar (sem `sudo` na sessão):
+On 27/10/2026, on the main Mac (Apple silicon, macOS 27, kext 0.1.2 loaded), without installing (no `sudo` in the session):
 
-- `swift test` do app: 19 testes, 0 falhas (1 pulado, já era); `testLerMotivo` lê `cache-windows` → `.cacheWindows`.
-  `swift build -c release` sem avisos.
-- Util novo (`build/out/bin/ntfsoficial.util` chamado como `mount_ntfsoficial`, com o driver, o probe e o `ntfsrecover`
-  instalados, que não mudaram) em imagens de 100 MB anexadas sem montar, criadas como no `testar-casos-especiais.sh`:
+- App `swift test`: 19 tests, 0 failures (1 skipped, as before); `testLerMotivo` reads `cache-windows` → `.cacheWindows`.
+  `swift build -c release` with no warnings.
+- New util (`build/out/bin/ntfsoficial.util` called as `mount_ntfsoficial`, with the driver, the probe and `ntfsrecover`
+  installed, which did not change) on 100 MB images attached without mounting, created as in `testar-casos-especiais.sh`:
 
-  | Imagem | Log do util | Grava? | Arquivo de motivo |
+  | Image | Util log | Writes? | Reason file |
   |---|---|---|---|
-  | journal 2.0 (`criar-journal-sujo.py … 2.0`) | `probe = 14 (cache do Windows)`, **sem** linha do `ntfsrecover`, `montado só para leitura (cache-windows)` | não (Read-only file system) | `cache-windows` |
-  | `hiberfil.sys` com "hibr" | `probe = 14 (hibernado)`, `montado só para leitura (hibernado)` | não | `hibernado` |
-  | journal 1.1 sujo recuperável | `probe = 15`, `ntfsrecover = 0`, `journal do Windows reaplicado` | sim | sem arquivo |
+  | 2.0 journal (`criar-journal-sujo.py … 2.0`) | `probe = 14 (Windows cache)`, **no** `ntfsrecover` line, `mounted read-only (cache-windows)` | no (Read-only file system) | `cache-windows` |
+  | `hiberfil.sys` with "hibr" | `probe = 14 (hibernated)`, `mounted read-only (hibernated)` | no | `hibernado` |
+  | recoverable dirty 1.1 journal | `probe = 15`, `ntfsrecover = 0`, `Windows journal replayed` | yes | no file |
 
-- Pacote `NTFS-Oficial-0.2.3.pkg` aberto com `pkgutil --expand-full`: mesmos 37 arquivos da 0.2.2; o util tem
-  "cache-windows", o app diz 0.2.3 no `Info.plist` e não tem mais "0.1.1" no binário; kext 0.1.2.
+- Package `NTFS-Oficial-0.2.3.pkg` opened with `pkgutil --expand-full`: the same 37 files as 0.2.2; the util has
+  "cache-windows", the app says 0.2.3 in `Info.plist` and no longer has "0.1.1" in the binary; kext 0.1.2.
 
-Não conferido aqui: o `testar-casos-especiais.sh` completo (precisa do pacote instalado), a tela do app com o selo e a
-explicação novos, e o caso real do Hackintosh (Desligar no Windows com a Inicialização Rápida → selo certo; Reiniciar →
-discos com gravação).
+Not checked here: the full `testar-casos-especiais.sh` (needs the package installed), the app screen with the new badge and
+explanation, and the real Hackintosh case (Shut down in Windows with Fast Startup → right badge; Restart →
+disks with write access).
 
-## Como reverter
+## How to revert
 
-Voltar `montar.c`, `Disco.swift`, `DetalheDoDiscoView.swift`, `Formatacao.swift`, `Texto.swift`, `Config.swift` e o
-`testar-casos-especiais.sh` ao commit anterior à 0.2.3 (`git revert`). Volta o texto errado "desconectado sem ejetar"
-e o `ntfsrecover` rodando à toa. Para gravar nesses discos sem mudar o código, não há atalho seguro: use Reiniciar no
+Return `montar.c`, `Disco.swift`, `DetalheDoDiscoView.swift`, `Formatacao.swift`, `Texto.swift`, `Config.swift` and
+`testar-casos-especiais.sh` to the commit before 0.2.3 (`git revert`). The wrong "disconnected without ejecting" text comes back
+and `ntfsrecover` runs for nothing. To write to those disks without changing the code, there is no safe shortcut: use Restart in
 Windows.

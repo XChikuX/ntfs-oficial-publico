@@ -2,8 +2,8 @@ import SwiftUI
 import Combine
 import NTFSOficialMotor
 
-/// Estado único do app: a lista de discos, as operações em andamento e as preferências do driver.
-/// Criado na abertura do app (os avisos e a atualização não dependem de alguma janela estar aberta).
+/// Single app state: the disk list, the operations in progress and the driver preferences.
+/// Created when the app opens (the alerts and the refresh do not depend on any window being open).
 @MainActor
 final class EstadoApp: ObservableObject {
     let monitor = MonitorDeDiscos()
@@ -21,8 +21,7 @@ final class EstadoApp: ObservableObject {
     init() {
         operacoes = OperacoesDeDisco(monitor: monitor)
         monitor.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }.store(in: &assinaturas)
-        Idioma.shared.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }.store(in: &assinaturas)
-        // Quando a lista muda, confere de novo os drivers conflitantes (o alerta sai uma vez por sessão).
+        // When the list changes, check the conflicting drivers again (the alert appears once per session).
         monitor.$discos.dropFirst().sink { [weak self] _ in
             DispatchQueue.main.async { self?.verificarConflitos() }
         }.store(in: &assinaturas)

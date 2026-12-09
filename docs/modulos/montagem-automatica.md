@@ -1,88 +1,88 @@
-# Montagem automática (fase 1)
+# Automatic mounting (phase 1)
 
-Como o NTFS Oficial monta um disco NTFS sozinho, para leitura e gravação, quando ele é plugado.
-Funcionando desde 17/10/2026 (teste com imagem de disco: `scripts/testar-automatico.sh`).
+How NTFS Oficial mounts an NTFS disk by itself, read-write, when it is plugged in.
+Working since 17/10/2026 (test with a disk image: `scripts/testar-automatico.sh`).
 
-## O caminho, passo a passo
+## The path, step by step
 
 ```
-plugar o disco
+plug in the disk
   └─ DiskArbitration (diskarbitrationd, root)
-       ├─ ntfsoficial.util -p disk4s1 removable readonly      (root)   detecção
-       │    assinatura "NTFS    " → ntfs-3g.probe (0, 14 ou 15) → arquivo de controle → escreve o rótulo → 255
-       ├─ ntfsoficial.util -k disk4s1                         (root)   UUID: não tem (254)
-       ├─ ntfsoficial.util -q disk4s1                         (root)   verificação rápida: 0 sem checar, como o Tuxera
-       │                                                                (o macOS chama porque o Info.plist declara verificar)
-       └─ mount → mount_ntfsoficial -o nodev -o noowners -o nosuid /dev/disk4s1 "/Volumes/<rótulo>"
-                  (uid do usuário, SÓ com o grupo principal 20)
-            ├─ ntfs-3g.probe --readwrite: sujo (15) ou cache do Windows (14 sem hiberfil.sys)?
-            │    → Support/ntfsrecover (replay do journal, até 60 s) → probe de novo tem que dar 0
-            │    hibernado de verdade, replay que falha ou EnableAutomaticRecovery = 0 → só leitura + aviso
-            └─ Support/ntfsoficial (driver lowntfs-3g) com as opções do Tuxera (sempre norecover)
-                 └─ libfuse → Support/mount_ntfsoficial → mount("ntfsoficial") no kext
-            └─ espera o statfs mostrar "ntfsoficial" no ponto (até 15 s) → responde ao macOS
+       ├─ ntfsoficial.util -p disk4s1 removable readonly      (root)   detection
+       │    "NTFS    " signature → ntfs-3g.probe (0, 14 or 15) → control file → writes the label → 255
+       ├─ ntfsoficial.util -k disk4s1                         (root)   UUID: has none (254)
+       ├─ ntfsoficial.util -q disk4s1                         (root)   quick verify: 0 without checking, like Tuxera
+       │                                                                (macOS calls it because the Info.plist declares verify)
+       └─ mount → mount_ntfsoficial -o nodev -o noowners -o nosuid /dev/disk4s1 "/Volumes/<label>"
+                  (user's uid, ONLY with the primary group 20)
+            ├─ ntfs-3g.probe --readwrite: dirty (15) or Windows cache (14 without hiberfil.sys)?
+            │    → Support/ntfsrecover (journal replay, up to 60 s) → probe again must give 0
+            │    real hibernation, a failing replay or EnableAutomaticRecovery = 0 → read-only + notice
+            └─ Support/ntfsoficial (lowntfs-3g driver) with Tuxera's options (always norecover)
+                 └─ libfuse → Support/mount_ntfsoficial → mount("ntfsoficial") in the kext
+            └─ waits for statfs to show "ntfsoficial" at the mount point (up to 15 s) → replies to macOS
 ```
 
-| Peça | Arquivo | O que faz |
+| Piece | File | What it does |
 |---|---|---|
-| Registro no macOS | `Contents/Info.plist` (gerado por `scripts/montar-pacote.sh`) | `FSMediaTypes` para `Windows_NTFS`, GPT `EBD0A0A2-…` e `Windows_LDM` (ordem 400), tipos FAT (1900: só o que o FAT da Apple, em 1000, recusou) e disco inteiro (3400); antes do Tuxera (440/1940) e da Apple (1000). Personalidade com verificar (`-v`), reparar (`-r`) e formatar (`newfs_ntfsoficial`), para o Utilitário de Disco |
-| Detecção | `ferramentas/ntfsoficial_util/detectar.c` | 0, 14 ou 15 do `ntfs-3g.probe` reconhece, como o Tuxera; 13 (corrompido) e o resto ficam para o NTFS só leitura da Apple |
-| Montagem | `ferramentas/ntfsoficial_util/montar.c` | opções: `local`, `iosize=1048576`, `uid=99,gid=99` (o kernel mostra 99 como quem está olhando, como o `adaptiveuid` do Tuxera; se o macOS mandar `uid=`/`gid=`, valem os dele), `sfmconv` (ou `nosfmconv,windows_names`), `nfconv`, xattr, sempre `norecover`, `volname`; disco sujo passa antes pelo replay; o que não puder gravar → só leitura + aviso |
-| Replay do journal | `ferramentas/ntfsoficial_util/recuperar.c` | classifica pelo `ntfs-3g.probe --readwrite` e roda o `ntfsrecover` (seção abaixo) |
-| Utilitário de Disco | `ferramentas/ntfsoficial_util/utilitario.c` | `-v`/`-q` verificar, `-r`/`-y` reparar, `newfs_ntfsoficial [-v rótulo] <disco>` formatar (argumentos e códigos do Tuxera) |
-| Rodar o driver | `ferramentas/ntfsoficial_util/executar.c` | saída em arquivo temporário (não pipe), entrada `/dev/null`; `executar_limite` mata o processo no tempo limite |
-| Preferências | `ferramentas/ntfsoficial_util/preferencias.c` | `/Library/Preferences/com.danielmanske.ntfsoficial.plist`, mesmas chaves do Tuxera (`EnableAutomaticRecovery` e `EnableSFMConversions` com padrão 1, como ele) |
-| Controle por disco | `ferramentas/ntfsoficial_util/controle.c` | `/.NTFS-Oficial/` ou `/.Tuxera-NTFS/` `disable-driver`, `disable-normalization`, `disable-caching` |
-| Log | `ferramentas/ntfsoficial_util/registro.c` | `/usr/bin/log show --predicate 'subsystem == "com.danielmanske.ntfsoficial"'` (no zsh, `log` sozinho é outro comando) |
-| Desmontar ao desligar | `pacote/desmontar-ao-desligar.sh` + LaunchDaemon `com.danielmanske.ntfsoficial.desmontar` | no SIGTERM: `sync`, desmonta pelo dispositivo (normal, depois forçado) e repete até 25 s, como o `tuxera_ntfs_daemon`; `--agora` testa sem desligar |
+| Registration with macOS | `Contents/Info.plist` (generated by `scripts/montar-pacote.sh`) | `FSMediaTypes` for `Windows_NTFS`, GPT `EBD0A0A2-…` and `Windows_LDM` (order 400), FAT types (1900: only what Apple's FAT, at 1000, turned down) and whole disk (3400); before Tuxera (440/1940) and Apple (1000). A personality with verify (`-v`), repair (`-r`) and format (`newfs_ntfsoficial`), for Disk Utility |
+| Detection | `ferramentas/ntfsoficial_util/detectar.c` | 0, 14 or 15 from `ntfs-3g.probe` recognizes, like Tuxera; 13 (corrupted) and the rest are left to Apple's read-only NTFS |
+| Mounting | `ferramentas/ntfsoficial_util/montar.c` | options: `local`, `iosize=1048576`, `uid=99,gid=99` (the kernel shows 99 as whoever is looking, like Tuxera's `adaptiveuid`; if macOS sends `uid=`/`gid=`, its values apply), `sfmconv` (or `nosfmconv,windows_names`), `nfconv`, xattr, always `norecover`, `volname`; a dirty disk goes through the replay first; whatever cannot be written → read-only + notice |
+| Journal replay | `ferramentas/ntfsoficial_util/recuperar.c` | classifies by `ntfs-3g.probe --readwrite` and runs `ntfsrecover` (section below) |
+| Disk Utility | `ferramentas/ntfsoficial_util/utilitario.c` | `-v`/`-q` verify, `-r`/`-y` repair, `newfs_ntfsoficial [-v label] <disk>` format (Tuxera's arguments and codes) |
+| Running the driver | `ferramentas/ntfsoficial_util/executar.c` | output to a temporary file (not a pipe), input `/dev/null`; `executar_limite` kills the process at the time limit |
+| Preferences | `ferramentas/ntfsoficial_util/preferencias.c` | `/Library/Preferences/com.danielmanske.ntfsoficial.plist`, same keys as Tuxera (`EnableAutomaticRecovery` and `EnableSFMConversions` default to 1, like it) |
+| Per-disk control | `ferramentas/ntfsoficial_util/controle.c` | `/.NTFS-Oficial/` or `/.Tuxera-NTFS/` `disable-driver`, `disable-normalization`, `disable-caching` |
+| Log | `ferramentas/ntfsoficial_util/registro.c` | `/usr/bin/log show --predicate 'subsystem == "com.danielmanske.ntfsoficial"'` (in zsh, `log` alone is another command) |
+| Unmount at shutdown | `pacote/desmontar-ao-desligar.sh` + LaunchDaemon `com.danielmanske.ntfsoficial.desmontar` | on SIGTERM: `sync`, unmounts by device (normal, then forced) and repeats for up to 25 s, like `tuxera_ntfs_daemon`; `--agora` tests it without shutting down |
 
-## Disco que o Windows deixou sujo (18/10/2026)
+## A disk that Windows left dirty (18/10/2026)
 
-Disco tirado do Windows sem "remover com segurança", ou com o Windows desligado no meio, fica com transações
-confirmadas no `$LogFile` que não chegaram aos metadados. O Tuxera reaplica essas transações e monta com gravação
-(REA, `docs/design/REFERENCIA_TUXERA.md` seção 14). Aqui:
+A disk pulled from Windows without "safely remove", or with Windows shut down halfway, is left with committed
+transactions in the `$LogFile` that never reached the metadata. Tuxera replays those transactions and mounts read-write
+(REA, `docs/design/REFERENCIA_TUXERA.md` section 14). Here:
 
-| Probe `--readwrite` | O que é | O que o util faz |
+| Probe `--readwrite` | What it is | What the util does |
 |---|---|---|
-| 0 | limpo | monta com gravação |
-| 0, mas com a marca do chkdsk (`VOLUME_IS_DIRTY`) e journal limpo | o Windows marcou o disco para conferir | monta com gravação, como o Tuxera; a marca fica até um chkdsk no Windows |
-| 15 | journal sujo | `ntfsrecover` (replay; termina gravando o journal como limpo, versão 1.1) → probe tem que dar 0 → monta com gravação |
-| 14, mensagem "hibernated" | Windows hibernado (`hiberfil.sys`) | só leitura; nunca mexe no journal |
-| 14, sem "hibernated" | journal 2.0, "Metadata kept in Windows cache" (Inicialização Rápida, ou disco arrancado do Windows 8+) | **não roda o `ntfsrecover`** (desde a 0.2.3; ele recusa sem `-k` e o `-k` jogaria fora o cache do Windows); monta só leitura, grava o motivo `cache-windows` e avisa: use Reiniciar (não Desligar) no Windows, ou `powercfg /h off` e Desligar. O Tuxera reaplica e grava; aqui é decisão diferente ([conferência de 27/10/2026](../planos/CONFERENCIA_TUXERA_INICIALIZACAO_RAPIDA_2026-10-27.md)) |
-| replay falha, ou `EnableAutomaticRecovery = 0` | — | só leitura + aviso (motivo `sujo` gravado para o app) |
+| 0 | clean | mounts read-write |
+| 0, but with the chkdsk mark (`VOLUME_IS_DIRTY`) and a clean journal | Windows marked the disk to be checked | mounts read-write, like Tuxera; the mark stays until a chkdsk in Windows |
+| 15 | dirty journal | `ntfsrecover` (replay; ends by writing the journal as clean, version 1.1) → probe must give 0 → mounts read-write |
+| 14, message "hibernated" | Windows hibernated (`hiberfil.sys`) | read-only; never touches the journal |
+| 14, without "hibernated" | journal 2.0, "Metadata kept in Windows cache" (Fast Startup, or a disk pulled from Windows 8+) | **does not run `ntfsrecover`** (since 0.2.3; it refuses without `-k` and `-k` would throw away the Windows cache); mounts read-only, records the reason `cache-windows` and warns: use Restart (not Shut down) in Windows, or `powercfg /h off` and Shut down. Tuxera replays and writes; here it is a different decision ([check of 27/10/2026](../planos/CONFERENCIA_TUXERA_INICIALIZACAO_RAPIDA_2026-10-27.md)) |
+| replay fails, or `EnableAutomaticRecovery = 0` | — | read-only + notice (reason `sujo` recorded for the app) |
 
-- **Arquivo de motivo** (`/private/var/tmp/ntfsoficial/<disco>.motivo`, lido pelo app): `hibernado`, `cache-windows` ou
-  `sujo`; sem arquivo = montou com gravação. Se o driver cai para só leitura sozinho (ou sai com 14), a saída
-  "Metadata kept in Windows cache" também vira `cache-windows` (`motivo_pela_saida` em `montar.c`). Até a 0.2.2 o
-  caso do journal 2.0 gravava `sujo` e o app mostrava "desconectado sem ejetar"
-  ([correção](../correcoes/2026-10-27_inicializacao-rapida-texto-errado.md)).
-- A marca `VOLUME_IS_DIRTY` (19/10/2026, decisão do Daniel): a libntfs-3g ignora de propósito (`ntfsprogs/utils.c:271-278`),
-  e o Tuxera também monta com gravação e não mexe na marca ao montar. O **Reparar não tira a marca** (decisão de 18/10/2026):
-  o Tuxera só tira depois do `ntfsck` completo dele, que não temos; e o `ntfsfix -d` também apagaria as flags
-  `0x0100`/`0x0200` (máscara `0xc03f` do NTFS-3G), que nem sabemos o que são. Evidência:
-  `planos/KEXT_SO_CARREGA_NO_MACOS_27_2026-10-19.md`. Para ver as flags de um disco: `scripts/diagnostico/verificar_disco.c`.
-- A opção `recover` do NTFS-3G só **zera** o journal (descarta as transações). Nunca é passada; o driver recebe
-  sempre `norecover`.
-- O `ntfsrecover` entrou em laço infinito com um journal de teste estranho; por isso o limite de 60 s.
-- Teste: `scripts/testar-casos-especiais.sh` (hibernado, sujo com journal estragado, cache do Windows, sujo
-  recuperável e arquivo de controle). O sujo recuperável é criado por `scripts/criar-journal-sujo.py` (páginas de
-  reinício abertas e um `LOG_CHECKPOINT` válido); não há como gerar aqui as transações de um Windows de verdade.
+- **Reason file** (`/private/var/tmp/ntfsoficial/<disk>.motivo`, read by the app): `hibernado`, `cache-windows` or
+  `sujo`; no file = mounted read-write. If the driver falls back to read-only on its own (or exits with 14), the output
+  "Metadata kept in Windows cache" also becomes `cache-windows` (`motivo_pela_saida` in `montar.c`). Up to 0.2.2 the
+  journal 2.0 case recorded `sujo` and the app showed "disconnected without ejecting"
+  ([fix](../correcoes/2026-10-27_inicializacao-rapida-texto-errado.md)).
+- The `VOLUME_IS_DIRTY` mark (19/10/2026, Daniel's decision): libntfs-3g ignores it on purpose (`ntfsprogs/utils.c:271-278`),
+  and Tuxera also mounts read-write and does not touch the mark when mounting. **Repair does not clear the mark** (decision of 18/10/2026):
+  Tuxera only clears it after its full `ntfsck`, which we do not have; and `ntfsfix -d` would also erase the flags
+  `0x0100`/`0x0200` (NTFS-3G's `0xc03f` mask), which we do not even know what they are. Evidence:
+  `planos/KEXT_SO_CARREGA_NO_MACOS_27_2026-10-19.md`. To see a disk's flags: `scripts/diagnostico/verificar_disco.c`.
+- NTFS-3G's `recover` option only **zeroes** the journal (discards the transactions). It is never passed; the driver always gets
+  `norecover`.
+- `ntfsrecover` went into an infinite loop with an odd test journal; hence the 60 s limit.
+- Test: `scripts/testar-casos-especiais.sh` (hibernated, dirty with a damaged journal, Windows cache, recoverable
+  dirty and control file). The recoverable dirty one is created by `scripts/criar-journal-sujo.py` (open restart
+  pages and a valid `LOG_CHECKPOINT`); there is no way to generate a real Windows's transactions here.
 
-## Problemas encontrados no caminho (e a evidência)
+## Problems found along the way (and the evidence)
 
-| Sintoma | Causa | Correção |
+| Symptom | Cause | Fix |
 |---|---|---|
-| O macOS montou com o NTFS da Apple (só leitura, `fskit`) e não chamou o nosso detector | O DiskArbitration guarda a lista de pacotes na memória; o nosso estava instalado desde a fase 0 sem `FSMediaTypes` | Reiniciar só o DiskArbitration (`sudo launchctl kickstart -k system/com.apple.diskarbitrationd`). Numa instalação nova, ou depois de reiniciar o Mac, não precisa |
-| Driver recusou: "Unprivileged user can not mount NTFS block devices" (código 19) | A montagem pelo Finder roda como o usuário; essa recusa é do fuseblk do Linux | `driver/patches/0001` desliga no macOS. O driver do Tuxera também não tem (REA) |
-| Driver "Mounted" e logo "Unmounting"; despachante travava quando chamado à mão | A saída do driver ia por pipe e o daemon do FUSE herdava o pipe; o despachante respondia antes da montagem terminar | Saída em arquivo temporário e espera pelo `statfs`, como o `tuxera_ntfs_wait` faz com a notificação "mounted" (REA) |
-| `mount_ntfsoficial: failed to mount /Volumes/…: Operation not permitted` | Processo lançado pelo macOS tem só o grupo 20 (log: `grupos 20`), sem o admin (80); o kext nega `allow_other` (`fuse_vfsops.c:284`) | `tunables.allow_other=1`: no `load_ntfsoficial` (`kext/patches/0004`) e no `instalar.sh` |
-| Mesmo erro antes disso | `tunables.admin_group` = 0 porque o kext foi carregado direto pelo `kmutil` | `instalar.sh` carrega pelo `load_ntfsoficial` e grava o grupo admin, como o `load_tuxera_ntfs` (REA) |
+| macOS mounted with Apple's NTFS (read-only, `fskit`) and did not call our detector | DiskArbitration keeps the list of packages in memory; ours had been installed since phase 0 without `FSMediaTypes` | Restart only DiskArbitration (`sudo launchctl kickstart -k system/com.apple.diskarbitrationd`). On a fresh install, or after restarting the Mac, it is not needed |
+| Driver refused: "Unprivileged user can not mount NTFS block devices" (code 19) | Mounting from the Finder runs as the user; that refusal is from Linux's fuseblk | `driver/patches/0001` turns it off on macOS. Tuxera's driver does not have it either (REA) |
+| Driver "Mounted" and right after "Unmounting"; the dispatcher hung when called by hand | The driver's output went through a pipe and the FUSE daemon inherited the pipe; the dispatcher replied before the mount finished | Output to a temporary file and waiting for `statfs`, like `tuxera_ntfs_wait` does with the "mounted" notification (REA) |
+| `mount_ntfsoficial: failed to mount /Volumes/…: Operation not permitted` | A process launched by macOS has only group 20 (log: `groups 20`), without admin (80); the kext denies `allow_other` (`fuse_vfsops.c:284`) | `tunables.allow_other=1`: in `load_ntfsoficial` (`kext/patches/0004`) and in `instalar.sh` |
+| Same error before that | `tunables.admin_group` = 0 because the kext was loaded directly by `kmutil` | `instalar.sh` loads through `load_ntfsoficial` and writes the admin group, like `load_tuxera_ntfs` (REA) |
 
-## Instalar, testar, desfazer
+## Install, test, undo
 
 ```bash
-bash scripts/compilar.sh          # compila tudo em build/out
-bash scripts/instalar.sh          # instala (sudo); mantém o kext já aprovado se o novo for diferente
-bash scripts/testar-automatico.sh # imagem GPT + NTFS, anexa como HD plugado, grava, ejeta, confere
-bash scripts/desinstalar.sh       # remove tudo e religa o Tuxera
+bash scripts/compilar.sh          # builds everything in build/out
+bash scripts/instalar.sh          # installs (sudo); keeps the kext that is already approved if the new one differs
+bash scripts/testar-automatico.sh # GPT + NTFS image, attaches as a plugged-in HD, writes, ejects, checks
+bash scripts/desinstalar.sh       # removes everything and turns Tuxera back on
 ```

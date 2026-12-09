@@ -1,6 +1,6 @@
 import Foundation
 
-/// Seções da janela de Ajustes. As que têm `noMenu` aparecem na lateral; clicar rola até o cartão.
+/// Sections of the Settings window. Those with `noMenu` appear in the sidebar; clicking scrolls to the card.
 enum SecaoAjustes: String, CaseIterable, Identifiable {
     case geral, montagem, desempenho, avancado, sobre
 

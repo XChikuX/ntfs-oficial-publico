@@ -3,7 +3,7 @@
 .env.*
 !.env.example
 
-# Kiro: só as regras (steering) vão para o git
+# Kiro: only the rules (steering) go to git
 .kiro/*
 !.kiro/steering/
 
@@ -26,7 +26,7 @@ release/
 *.dmg
 *.zip
 
-# Imagens de disco de teste (nunca no git)
+# Disk images for tests (never in git)
 *.img
 *.iso
 *.sparseimage

@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Visual de "cartão" (Gerenciador e Ajustes): fundo de controle do sistema + borda fina.
-/// Só usa cores do sistema, então funciona nos modos claro e escuro.
+/// "Card" look (Manager and Settings): system control background + thin border.
+/// Uses only system colors, so it works in light and dark modes.
 private struct EstiloCartao: ViewModifier {
     func body(content: Content) -> some View {
         let forma = RoundedRectangle(cornerRadius: Config.raioCartao, style: .continuous)
@@ -16,7 +16,7 @@ extension View {
     func cartao() -> some View { modifier(EstiloCartao()) }
 }
 
-/// Símbolo colorido da marca (Contents/Resources). Sem o arquivo (ex.: `swift run`), cai para um SF Symbol.
+/// Colored brand symbol (Contents/Resources). Without the file (e.g. `swift run`), it falls back to an SF Symbol.
 struct SimboloMarca: View {
     let tamanho: CGFloat
 

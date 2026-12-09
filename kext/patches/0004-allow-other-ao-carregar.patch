@@ -5,9 +5,9 @@
      }
  
 +    /*
-+     * ntfsoficial: a montagem que o macOS lança pelo Finder roda como o usuário, mas só com o grupo
-+     * principal (visto no log: "grupos 20"), sem o admin. O kext então negaria o allow_other que o
-+     * NTFS-3G sempre pede (fuse_vfsops.c, EPERM). Com allow_other=1 o kext aceita sem conferir o grupo.
++     * ntfsoficial: the mount that macOS launches from the Finder runs as the user, but only with the primary
++     * group (seen in the log: "groups 20"), without admin. The kext would then deny the allow_other that
++     * NTFS-3G always asks for (fuse_vfsops.c, EPERM). With allow_other=1 the kext accepts without checking the group.
 +     */
 +    int allow_other = 1;
 +    (void)sysctlbyname("vfs.generic." OSXFUSE_NAME ".tunables.allow_other", NULL, NULL,

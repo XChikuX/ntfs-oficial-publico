@@ -1,23 +1,23 @@
 import Foundation
 
-/// Valores ajustáveis do app, num lugar só.
+/// Adjustable app values, in one place.
 enum Config {
-    /// Do Info.plist que o scripts/montar-app.sh grava com a VERSAO do scripts/config.sh; pelo `swift run` não há.
+    /// From the Info.plist that scripts/montar-app.sh writes with VERSAO from scripts/config.sh; under `swift run` there is none.
     static let versao = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "dev"
-    /// Motivo registrado no macOS ao desligar o encerramento automático (app de barra de menus).
-    static let motivoSemEncerramento = "NTFS Oficial fica na barra de menus"
+    /// Reason recorded with macOS when automatic termination is turned off (menu bar app).
+    static let motivoSemEncerramento = "NTFS Oficial stays in the menu bar"
     static let identificador = "com.danielmanske.ntfsoficial.app"
-    /// Nome de marca: não se traduz.
+    /// Brand name: not translated.
     static let nomeApp = "NTFS Oficial"
 
-    // Recursos em Contents/Resources (copiados por scripts/montar-app.sh); rodando por `swift run` não existem
+    // Resources in Contents/Resources (copied by scripts/montar-app.sh); they do not exist under `swift run`
     static let recursoBarra = "BarraTemplate"
     static let recursoSimbolo = "simbolo-colorido"
-    /// Ícone genérico de disco externo do sistema (para disco não montado); se faltar, usa o de volume.
+    /// Generic external disk icon from the system (for an unmounted disk); if missing, it uses the volume one.
     static let caminhoIconeDiscoExterno = "/System/Library/Extensions/IOStorageFamily.kext/Contents/Resources/External.icns"
     static let ladoIconeBarra: CGFloat = 18
 
-    // Janela do Gerenciador de discos
+    // Disk Manager window
     static let idJanelaDiscos = "discos"
     static let larguraJanela: CGFloat = 1000
     static let alturaJanela: CGFloat = 700
@@ -25,33 +25,32 @@ enum Config {
     static let tamanhoSimboloLateral: CGFloat = 34
     static let tamanhoIconeVolume: CGFloat = 64
 
-    // Janela de Ajustes
+    // Settings window
     static let larguraAjustes: CGFloat = 900
     static let alturaAjustes: CGFloat = 700
     static let larguraLateralAjustes: CGFloat = 230
     static let tamanhoIconeAjustes: CGFloat = 96
-    /// Parte do identificador que o SwiftUI dá à janela de Ajustes ("com_apple_SwiftUI_Settings_window").
+    /// Part of the identifier SwiftUI gives the Settings window ("com_apple_SwiftUI_Settings_window").
     static let idJanelaAjustesSistema = "Settings"
 
-    // Cartões (Gerenciador e Ajustes)
+    // Cards (Manager and Settings)
     static let raioCartao: CGFloat = 12
 
-    // Atualização da lista (espaço livre muda sem avisar o DiskArbitration)
+    // List refresh (free space changes without telling DiskArbitration)
     static let intervaloAtualizacao: TimeInterval = 15
-    /// Espera depois de abrir o app antes de checar drivers conflitantes.
+    /// Wait after opening the app before checking for conflicting drivers.
     static let atrasoAvisoConflitos: TimeInterval = 1.0
-    /// Quanto da saída das ferramentas aparece no alerta.
+    /// How much of the tools' output appears in the alert.
     static let maxCaracteresDetalhe = 4000
 
     // UserDefaults
-    static let chaveIdioma = "idioma"
 
-    // Ícones do menu (SF Symbols)
-    // (usados quando a imagem de identidade não está no pacote)
+    // Menu icons (SF Symbols)
+    // (used when the identity image is not in the bundle)
     static let iconeNormal = "externaldrive"
     static let iconeAviso = "externaldrive.badge.exclamationmark"
 
-    // Diagnóstico de linha de comando
+    // Command-line diagnostics
     static let argumentoListar = "--listar"
     static let esperaListarSegundos: TimeInterval = 1.5
 }

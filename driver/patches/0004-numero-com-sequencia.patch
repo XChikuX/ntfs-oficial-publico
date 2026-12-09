@@ -1,19 +1,19 @@
 --- a/ntfs-3g/src/lowntfs-3g.c	2026-10-17 17:40:39
 +++ b/ntfs-3g/src/lowntfs-3g.c	2026-10-17 17:40:39
 @@ -1009,6 +1009,20 @@
-  * (17/10/2026). O kext confere a geração (fuse_node.c, "vnode changed generation"), como o do Tuxera (REA).
+  * (17/10/2026). The kext checks the generation (fuse_node.c, "vnode changed generation"), like Tuxera's (REA).
   */
  #define GERACAO_NTFS(ni)	((u64)le16_to_cpu((ni)->mrec->sequence_number) + 1)
 +
 +/*
-+ * ntfsoficial: número entregue ao kext = registro MFT + número de sequência. Assim um arquivo que reaproveita
-+ * o registro de outro recém-apagado chega como outro número, e o kext cria um vnode novo em vez de achar o
-+ * velho (dados errados) ou devolver ESTALE na mudança de geração (os dois vistos no teste de estresse de
-+ * 17/10/2026). O ntfs_inode_open() confere a sequência ("wrong SeqNo"), então um vnode velho nunca alcança
-+ * o arquivo novo.
-+ * O número é SEMPRE calculado do registro aberto (NO_FUSE_NI): a consulta por nome às vezes devolve a
-+ * referência sem a sequência (cache de nomes), e calcular dela dava dois números para o mesmo arquivo
-+ * (perdia dados ao anexar e renomear; visto no mesmo teste). A raiz continua com o número simples.
++ * ntfsoficial: number handed to the kext = MFT record + sequence number. That way a file that reuses
++ * the record of another, just-deleted file arrives as a different number, and the kext creates a new vnode instead of finding the
++ * old one (wrong data) or returning ESTALE on the generation change (both seen in the stress test of
++ * 17/10/2026). ntfs_inode_open() checks the sequence ("wrong SeqNo"), so an old vnode never reaches
++ * the new file.
++ * The number is ALWAYS computed from the opened record (NO_FUSE_NI): the lookup by name sometimes returns the
++ * reference without the sequence (name cache), and computing from it gave two numbers for the same file
++ * (it lost data on append and rename; seen in the same test). The root keeps the plain number.
 + */
 +#define NO_FUSE_NI(ni)	(((ni)->mft_no == FILE_root || !(ni)->mrec->sequence_number) ? \
 +				(fuse_ino_t)(ni)->mft_no : \

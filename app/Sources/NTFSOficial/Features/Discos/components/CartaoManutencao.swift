@@ -1,11 +1,10 @@
 import SwiftUI
 import NTFSOficialMotor
 
-/// Cartão "Manutenção": verificar, reparar e o menu "Outras ações" (montar/desmontar e formatar).
-/// Todas as ações chamam o que já existe em `AcoesDeDisco.swift`.
+/// "Maintenance" card: verify, repair and the "Other actions" menu (mount/unmount and format).
+/// All actions call what already exists in `AcoesDeDisco.swift`.
 struct CartaoManutencao: View {
     @ObservedObject var estado: EstadoApp
-    @ObservedObject private var idioma = Idioma.shared
     let disco: Disco
     let ocupado: Bool
     let formatar: () -> Void

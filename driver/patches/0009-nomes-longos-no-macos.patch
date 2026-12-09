@@ -1,0 +1,32 @@
+--- a/ntfs-3g/src/lowntfs-3g.c
++++ b/ntfs-3g/src/lowntfs-3g.c
+@@ -1345,10 +1345,27 @@ static int ntfs_fuse_filler(ntfs_fuse_fill_context_t *fill_ctx,
+ 		 * causes Darwin/Mac OS X to bug out and skip the entry. 
+ 		 */
+ 		if (filenamelen > MAXNAMLEN) {
++			/*
++			 * ntfsoficial: cut at a character boundary. Cutting at
++			 * exactly 255 bytes could split a multi-byte UTF-8
++			 * character and hand the kernel an invalid name (a CJK
++			 * name of 85+ characters, an emoji at the cut). Back
++			 * off over UTF-8 continuation bytes (10xxxxxx) so the
++			 * name ends on a whole character. The shortened name
++			 * still cannot be opened (lookup gets the full name
++			 * only), but the rest of the folder lists normally.
++			 * Seen over fuse-t on 10/12/2026, see
++			 * docs/testes/2026-12-10_driver-no-fuse-t.md, #1.
++			 */
++			int corte = MAXNAMLEN;
++
++			while ((corte > 0)
++			    && ((filename[corte] & 0xc0) == 0x80))
++				corte--;
+ 			ntfs_log_debug("Truncating %d byte filename to "
+-				       "%d bytes.\n", filenamelen, MAXNAMLEN);
++				       "%d bytes.\n", filenamelen, corte);
+ 			ntfs_log_debug("  before: '%s'\n", filename);
+-			memset(filename + MAXNAMLEN, 0, filenamelen - MAXNAMLEN);
++			memset(filename + corte, 0, filenamelen - corte);
+ 			ntfs_log_debug("   after: '%s'\n", filename);
+ 		}
+ #elif defined(__sun) && defined (__SVR4)

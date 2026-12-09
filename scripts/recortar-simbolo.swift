@@ -1,5 +1,5 @@
 import AppKit
-// swift scripts/recortar-simbolo.swift <entrada> <saida> <largura da faixa esquerda>: recorta a faixa esquerda e apara pela transparência
+// swift scripts/recortar-simbolo.swift <input> <output> <width of the left strip>: crops the left strip and trims by transparency
 let a = CommandLine.arguments
 let img = NSImage(contentsOfFile: a[1])!
 let rep = NSBitmapImageRep(data: img.tiffRepresentation!)!

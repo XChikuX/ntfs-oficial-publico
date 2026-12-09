@@ -1,11 +1,11 @@
 #!/bin/bash
-# Instala o NTFS Oficial neste Mac (pede a senha do sudo). Rodar no Terminal:
-#   bash scripts/instalar.sh            instala/atualiza o pacote e o serviço de desmontagem
-#   bash scripts/instalar.sh --tuxera   também desliga o Tuxera (DisableDriver = 1)
+# Installs NTFS Oficial on this Mac (asks for the sudo password). Run in Terminal:
+#   bash scripts/instalar.sh            installs/updates the package and the unmount service
+#   bash scripts/instalar.sh --tuxera   also turns off Tuxera (DisableDriver = 1)
 # Desfazer: bash scripts/desinstalar.sh
 #
-# Kext: o macOS aprovou o kext instalado. Se o kext novo tiver outro CDHash, vai precisar aprovar em
-# Ajustes e reiniciar de novo; por isso o script avisa e só troca com --kext-novo.
+# Kext: macOS approved the installed kext. If the new kext has a different CDHash, it will need approval in
+# Settings and another restart; that is why the script warns and only swaps with --kext-novo.
 set -euo pipefail
 source "$(dirname "$0")/config.sh"
 
@@ -28,10 +28,10 @@ NOVO="${SAIDA}/${NOME}.fs"
 
 if [ -d "${KEXT_INSTALADO}" ] && [ "$(cdhash "${KEXT_INSTALADO}")" != "$(cdhash "${NOVO}/Contents/Extensions/${NOME}.kext")" ]; then
     if [ "${TROCAR_KEXT}" = 1 ]; then
-        echo "==> Kext novo (CDHash diferente): vai precisar aprovar em Ajustes e reiniciar."
+        echo "==> New kext (different CDHash): it will need approval in Settings and a restart."
         KEXT_MUDOU=1
     else
-        echo "==> Kext compilado é diferente do aprovado; mantendo o instalado (use --kext-novo para trocar)."
+        echo "==> The built kext differs from the approved one; keeping the installed one (use --kext-novo to swap)."
         rsync -a --delete "${KEXT_INSTALADO}/" "${NOVO}/Contents/Extensions/${NOME}.kext/"
     fi
 fi
@@ -39,20 +39,20 @@ fi
 echo "==> Instalando ${PACOTE_FS}"
 sudo rsync -a --delete "${NOVO}/" "${PACOTE_FS}/"
 sudo chown -R root:wheel "${PACOTE_FS}"
-# Carregar o kext precisa de root; quem monta pelo Finder pode não ser root (o Tuxera faz o mesmo:
-# load_tuxera_ntfs é setuid root)
+# Loading the kext needs root; whoever mounts through the Finder may not be root (Tuxera does the same:
+# load_tuxera_ntfs is setuid root)
 sudo chmod 4755 "${PACOTE_FS}/Contents/Resources/Support/load_${NOME}"
 
-echo "==> Serviço de desmontagem ao desligar (${SERVICO})"
-# Parar o serviço manda SIGTERM, o mesmo sinal do desligamento: ele desmontaria os discos (aconteceu em
-# 17/10/2026 ao reinstalar). Por isso só reinicia o serviço se o plist mudou ou se ele não está carregado.
+echo "==> Unmount-at-shutdown service (${SERVICO})"
+# Stopping the service sends SIGTERM, the same signal as shutdown: it would unmount the disks (happened on
+# 17/10/2026 when reinstalling). So it only restarts the service if the plist changed or it is not loaded.
 if ! cmp -s "${RAIZ}/pacote/${SERVICO}.plist" "${PLIST_SERVICO}" || ! launchctl print "system/${SERVICO}" >/dev/null 2>&1; then
     sudo cp "${RAIZ}/pacote/${SERVICO}.plist" "${PLIST_SERVICO}"
     sudo chown root:wheel "${PLIST_SERVICO}"; sudo chmod 644 "${PLIST_SERVICO}"
     sudo launchctl bootout system "${PLIST_SERVICO}" 2>/dev/null || true
     sudo launchctl bootstrap system "${PLIST_SERVICO}"
 else
-    echo "(serviço já carregado e igual: não reiniciado, para não desmontar os discos)"
+    echo "(service already loaded and identical: not restarted, so the disks are not unmounted)"
 fi
 launchctl print "system/${SERVICO}" 2>/dev/null | grep -E '^\s*state' || true
 
@@ -62,41 +62,41 @@ if [ "${DESLIGAR_TUXERA}" = 1 ] && [ -f /Library/Preferences/com.tuxera.NTFS.pli
 fi
 
 echo "==> Kext"
-# Kext trocado (--kext-novo) com o antigo ainda carregado: o macOS só pede a aprovação quando alguém tenta carregar
-# o novo, e o trecho abaixo só carrega se não houver nenhum. Então: desmonta os discos (kext em uso não descarrega),
-# descarrega o antigo e pede a carga do novo, como na fase 0 (18/10/2026: sem isto não apareceu nada em Ajustes).
+# Kext swapped (--kext-novo) with the old one still loaded: macOS only asks for approval when someone tries to load
+# the new one, and the code below only loads if there is none. So: unmount the disks (a kext in use cannot unload),
+# unload the old one and request the load of the new one, as in phase 0 (18/10/2026: without this nothing showed up in Settings).
 if [ "${KEXT_MUDOU:-0}" = 1 ] && kmutil showloaded --list-only 2>/dev/null | grep -q "${ID_KEXT}"; then
     /sbin/mount -t "${NOME}" | while IFS= read -r linha; do
         diskutil unmount "${linha%% on *}" || diskutil unmount force "${linha%% on *}" || true
     done
     sudo kmutil unload -b "${ID_KEXT}" || true
     sudo kmutil load -p "${KEXT_INSTALADO}" \
-        || echo "Agora: Ajustes do Sistema → Privacidade e Segurança → permitir → reiniciar."
+        || echo "Now: System Settings → Privacy & Security → allow → restart."
 fi
-# Carregar pelo load_ntfsoficial (como o load_tuxera_ntfs, visto com o REA): além de carregar, ele grava
-# o grupo admin em tunables.admin_group. Sem isso (valor 0 = wheel), quem não é root não consegue montar
-# com allow_other e a montagem pelo Finder cai logo depois de abrir o disco.
+# Load through load_ntfsoficial (like load_tuxera_ntfs, seen with REA): besides loading, it writes
+# the admin group into tunables.admin_group. Without that (value 0 = wheel), a non-root user cannot mount
+# with allow_other and the Finder mount fails right after the disk is opened.
 if ! kmutil showloaded --list-only 2>/dev/null | grep -q "${ID_KEXT}"; then
     sudo "${PACOTE_FS}/Contents/Resources/Support/load_${NOME}" \
         || sudo kmutil load -p "${KEXT_INSTALADO}" \
-        || echo "Se pediu aprovação: Ajustes → Privacidade e Segurança → permitir → reiniciar."
+        || echo "If it asked for approval: Settings → Privacy & Security → allow → restart."
 fi
 GRUPO_ADMIN="$(dscl . -read /Groups/admin PrimaryGroupID | awk '{print $2}')"
 sudo sysctl -w "vfs.generic.${NOME}.tunables.admin_group=${GRUPO_ADMIN}" >/dev/null || true
-# A montagem que o macOS lança roda como o usuário, mas só com o grupo principal (log: "grupos 20"), sem
-# o admin; aí o kext nega o allow_other (fuse_vfsops.c:284, EPERM). Com allow_other=1 o kext aceita.
-# O load_ntfsoficial faz o mesmo a cada carga (patch 0004); aqui vale para o kext que já está carregado.
+# The mount that macOS launches runs as the user, but only with the primary group (log: "groups 20"), without
+# admin; so the kext denies allow_other (fuse_vfsops.c:284, EPERM). With allow_other=1 the kext accepts it.
+# load_ntfsoficial does the same on every load (patch 0004); here it applies to the kext that is already loaded.
 sudo sysctl -w "vfs.generic.${NOME}.tunables.allow_other=1" >/dev/null || true
 kmutil showloaded --list-only 2>/dev/null | grep "${ID_KEXT}" || true
 sysctl "vfs.generic.${NOME}.tunables.admin_group" 2>/dev/null || true
 APP="${SAIDA}/NTFS Oficial.app"
 if [ -d "${APP}" ]; then
-    echo "==> App NTFS Oficial em /Applications"
+    echo "==> NTFS Oficial app in /Applications"
     pkill -x NTFSOficial 2>/dev/null || true
     sudo rsync -a --delete "${APP}/" "/Applications/NTFS Oficial.app/"
     sudo chown -R root:wheel "/Applications/NTFS Oficial.app"
     open "/Applications/NTFS Oficial.app" || true
 else
-    echo "(app não montado: bash scripts/montar-app.sh)"
+    echo "(app not built: bash scripts/montar-app.sh)"
 fi
 echo "==> Pronto. Teste: bash scripts/testar-automatico.sh"
