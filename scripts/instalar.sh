@@ -39,6 +39,9 @@ fi
 echo "==> Installing ${PACOTE_FS}"
 sudo rsync -a --delete "${NOVO}/" "${PACOTE_FS}/"
 sudo chown -R root:wheel "${PACOTE_FS}"
+# Same in the installed copy: a+rX leaves directories traversable and files readable for everyone,
+# whatever mode the built kext arrived with (chmod does not remove the setuid, set right after).
+sudo chmod -R a+rX "${PACOTE_FS}"
 # Loading the kext needs root; whoever mounts through the Finder may not be root (Tuxera does the same:
 # load_tuxera_ntfs is setuid root)
 sudo chmod 4755 "${PACOTE_FS}/Contents/Resources/Support/load_${NOME}"

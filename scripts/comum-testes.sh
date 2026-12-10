@@ -75,7 +75,8 @@ limpar_temporaria() {
 # codepoints <text>: the text as U+XXXX code points (to compare names without relying on the terminal)
 codepoints() { python3 -I -c 'import sys; print(" ".join("U+%04X" % ord(c) for c in sys.argv[1]))' "$1"; }
 # u <text with \uXXXX escapes>: the real characters
-u() { python3 -I -c 'import sys; print(sys.argv[1].encode("ascii").decode("unicode_escape"), end="")' "$1"; }
+# (real characters pass through unchanged; output is written as UTF-8 whatever the locale)
+u() { python3 -I -c 'import sys; s = sys.argv[1]; s = s.encode("latin-1", "backslashreplace").decode("unicode_escape"); sys.stdout.buffer.write(s.encode())' "$1"; }
 
 # Level 2 (the kext): the built driver, the installed package, and the kext version this source expects.
 # kext_instalada: CFBundleVersion of the installed kext ("" if none); kext_carregada: version of the loaded one ("" if none)

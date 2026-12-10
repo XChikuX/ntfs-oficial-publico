@@ -35,6 +35,7 @@ plug in the disk
 | Per-disk control | `ferramentas/ntfsoficial_util/controle.c` | `/.NTFS-Oficial/` or `/.Tuxera-NTFS/` `disable-driver`, `disable-normalization`, `disable-caching` |
 | Log | `ferramentas/ntfsoficial_util/registro.c` | `/usr/bin/log show --predicate 'subsystem == "com.danielmanske.ntfsoficial"'` (in zsh, `log` alone is another command) |
 | Unmount at shutdown | `pacote/desmontar-ao-desligar.sh` + LaunchDaemon `com.danielmanske.ntfsoficial.desmontar` | on SIGTERM: `sync`, unmounts by device (normal, then forced) and repeats for up to 25 s, like `tuxera_ntfs_daemon`; `--agora` tests it without shutting down |
+| Load the kext at startup | same service, `carregar_kext` | at startup runs `load_ntfsoficial` in the background (retries while the kext service is not ready; not with `DisableDriver = 1`); covers a kext injected by OpenCore, which nothing else starts. `--carregar` does it once by hand ([fix of 10/12/2026](../correcoes/2026-12-10_kext-iniciado-por-outro-sem-ajustes.md)) |
 
 ## A disk that Windows left dirty (18/10/2026)
 

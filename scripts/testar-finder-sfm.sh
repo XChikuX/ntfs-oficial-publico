@@ -79,11 +79,11 @@ montar sfmconv && {
     igual "names listed back unchanged" "$(cd "${M}" && ls -1 | grep -E '^(a:b|fim)' | tr '\n' '|')" "a:b?c*.txt|fim |fim.|"
     desmontar
     disco="$("${BIN}/ntfsls" "${PART}" 2> /dev/null)"
-    contem "on disk: ':' '?' '*' as U+F022 U+F025 U+F021" "${disco}" "$(u 'abc.txt')"
-    contem "on disk: trailing '.' as U+F029" "${disco}" "$(u 'fim')"
-    contem "on disk: trailing space as U+F028" "${disco}" "$(u 'fim')"
+    contem "on disk: ':' '?' '*' as U+F022 U+F025 U+F021" "${disco}" "$(u 'a\uf022b\uf025c\uf021.txt')"
+    contem "on disk: trailing '.' as U+F029" "${disco}" "$(u 'fim\uf029')"
+    contem "on disk: trailing space as U+F028" "${disco}" "$(u 'fim\uf028')"
     montar nosfmconv && {
-        contem "without sfmconv the stored characters show as they are" "$(ls -1 "${M}")" "$(u 'ab')"
+        contem "without sfmconv the stored characters show as they are" "$(ls -1 "${M}")" "$(u 'a\uf022b')"
         desmontar
     }
     montar windows_names && {

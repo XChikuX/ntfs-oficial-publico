@@ -78,6 +78,16 @@ roda "scripts/diagnostico/abrir_so_eventos.c" \
     clang -std=gnu17 -O2 -Wall -Wextra -Werror scripts/diagnostico/abrir_so_eventos.c -o "${TMP}/abrir_so_eventos"
 roda "scripts/diagnostico/medir_disco.c" \
     clang -std=gnu17 -O2 -Wall -Wextra -Werror -pthread scripts/diagnostico/medir_disco.c -o "${TMP}/medir_disco"
+# load_ntfsoficial (osxfuse's load_osxfuse with kext patches 0003, 0004 and 0011), from the sources prepared in step 2.
+# Xcode builds it in the product; clang alone checks the code. The two KextManager functions resolve at run time.
+if [ -f "${TMP}/src/osxfuse/support/load_osxfuse/main.c" ]; then
+    roda "load_${NOME} (support/load_osxfuse, patched)" \
+        clang -std=gnu17 -O2 -Wall -Wextra -Werror -I "${TMP}/src/osxfuse/common" \
+        "${TMP}/src/osxfuse/support/load_osxfuse/main.c" "${TMP}/src/osxfuse/support/load_osxfuse/fuse_kext.c" \
+        -framework CoreFoundation -framework IOKit -o "${TMP}/load_helper"
+else
+    pulou "load_${NOME}: the sources were not prepared (step 2)"
+fi
 pulou "scripts/diagnostico/verificar_disco.c: needs the built NTFS-3G (level 1 compiles it)"
 
 secao "5. Benchmark program, short pass on a temporary folder"

@@ -15,9 +15,7 @@ temporary folder, which is deleted at the end.
 
 ## First time: get the sources
 
-```bash
-git clone https://github.com/XChikuX/ntfs-oficial-publico.git && cd ntfs-oficial-publico
-```
+Clone with `git clone --recursive`, which also checks out the submodules. In a clone made without it, run:
 
 ```bash
 git submodule update --init terceiros/ntfs-3g terceiros/osxfuse
@@ -46,7 +44,8 @@ exact command if one of them is missing.
 - `scripts/preparar-fontes.sh` succeeds in a temporary folder: the osxfuse names are replaced, and every patch in
   `kext/patches/` and `driver/patches/` applies.
 - Every shell script parses (`bash -n`) and every Python script compiles.
-- The mount helper (`ferramentas/ntfsoficial_util`) and the C diagnostic tools compile with `-Wall -Wextra -Werror`.
+- The mount helper (`ferramentas/ntfsoficial_util`), the patched `load_ntfsoficial` (from the prepared sources) and the
+  C diagnostic tools compile with `-Wall -Wextra -Werror`.
 - The benchmark program (`medir_disco`) runs a short pass on a temporary folder.
 - Every relative link in the Markdown docs points at a file that exists.
 - No disk image or binary is tracked by git.
@@ -108,9 +107,9 @@ not affected.
 
 ## CI
 
-This repository has no CI workflow yet. A runner can only run level 0 (`bash scripts/testar-tudo.sh --nivel 0`),
-which needs the Command Line Tools and the submodules and touches no disk. Level 1 needs fuse-t, and level 2 needs a
-Mac with the kext approved, so both stay manual.
+[`.github/workflows/testes.yml`](../../.github/workflows/testes.yml) runs level 0
+(`bash scripts/testar-tudo.sh --nivel 0`) on a GitHub macOS runner for every push and pull request, and keeps the
+logs as an artifact. Level 1 needs fuse-t, and level 2 needs a Mac with the kext approved, so both stay manual.
 
 ## Other measurements (not pass/fail)
 

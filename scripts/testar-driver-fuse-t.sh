@@ -106,12 +106,16 @@ montar() {     # montar [options replacing BASE]: mount ${IMG} on ${MNT}
     local o="${1:-${BASE}}"
     "${DRV}" "${IMG}" "${MNT}" -o "${o},no_detach" > "${TMP}/drv.log" 2>&1 & DRVPID=$!
     local i
-    for i in $(seq 1 80); do
+    # Up to 150 s: right after another unmount, fuse-t's first NFS mount attempt can hang until it times out
+    # (~2 min, "exit status 60" in ~/Library/Logs/fuse-t/fuse-t.log) and fuse-t then retries by itself.
+    for i in $(seq 1 600); do
         montado "${MNT}" && return 0
         kill -0 "${DRVPID}" 2> /dev/null || break
         sleep 0.25
     done
-    falha "mount (${o}): $(tail -3 "${TMP}/drv.log")"; kill "${DRVPID}" 2> /dev/null; DRVPID=""; return 1
+    falha "mount (${o}): $(tail -3 "${TMP}/drv.log")"
+    umount -f "${MNT}" 2> /dev/null; kill "${DRVPID}" 2> /dev/null; sleep 1
+    pkill -f "go-nfsv4 .*${MNT}" 2> /dev/null; kill -9 "${DRVPID}" 2> /dev/null; DRVPID=""; return 1
 }
 desmontar() {  # unmount and wait for the driver to exit, so ntfsprogs see a closed image
     [ -n "${DRVPID}" ] || return 0
@@ -121,6 +125,9 @@ desmontar() {  # unmount and wait for the driver to exit, so ntfsprogs see a clo
     kill -0 "${DRVPID}" 2> /dev/null && { kill "${DRVPID}"; sleep 2; }
     wait "${DRVPID}"; rc=$?; DRVPID=""
     [ "${rc}" = 0 ] || falha "driver exit code ${rc} after unmount"
+    # wait for fuse-t's NFS server of this mount to go, so the next mount does not race it for the port
+    for i in $(seq 1 40); do pgrep -f "go-nfsv4 .*${MNT}" > /dev/null || break; sleep 0.25; done
+    sleep 1
 }
 nomes_no_disco() { "${P}/ntfsls" -f "${IMG}" 2> /dev/null; }   # names as stored (ntfsls prints them in NFD on macOS)
 listar() { python3 -I -c 'import os,sys; print("\n".join(sorted(os.listdir(sys.argv[1]))))' "${MNT}"; }
@@ -158,22 +165,22 @@ novo_img sfm2 && {
     "${P}/ntfscp" -f "${IMG}" "${TMP}/x.txt" "/real:colon" > /dev/null 2>&1   # ':' stored literally, as Linux would
     "${P}/ntfscp" -f "${IMG}" "${TMP}/x.txt" "/del:me" > /dev/null 2>&1
     montar && {
-        recusa "touch with U+F022 inside" "Invalid argument" touch "${MNT}/$(u 'litx')"
-        recusa "touch ending in U+F029" "Invalid argument" touch "${MNT}/$(u 'end')"
-        recusa "touch with U+F001" "Invalid argument" touch "${MNT}/$(u 'ctlx')"
-        recusa "mkdir with U+F022" "Invalid argument" mkdir "${MNT}/$(u 'dirx')"
-        recusa "symlink named with U+F025" "Invalid argument" ln -s alvo "${MNT}/$(u 'lnk')"
+        recusa "touch with U+F022 inside" "Invalid argument" touch "${MNT}/$(u 'lit\uf022x')"
+        recusa "touch ending in U+F029" "Invalid argument" touch "${MNT}/$(u 'end\uf029')"
+        recusa "touch with U+F001" "Invalid argument" touch "${MNT}/$(u 'ctl\uf001x')"
+        recusa "mkdir with U+F022" "Invalid argument" mkdir "${MNT}/$(u 'dir\uf022x')"
+        recusa "symlink named with U+F025" "Invalid argument" ln -s alvo "${MNT}/$(u 'lnk\uf025')"
         echo n > "${MNT}/normal.txt"
-        recusa "rename to a name with U+F027" "Invalid argument" mv "${MNT}/normal.txt" "${MNT}/$(u 'mvx')"
+        recusa "rename to a name with U+F027" "Invalid argument" mv "${MNT}/normal.txt" "${MNT}/$(u 'mv\uf027x')"
         [ -f "${MNT}/normal.txt" ] && ok "the refused rename left normal.txt in place" || falha "normal.txt disappeared"
-        roda "U+F029 in the middle is allowed" touch "${MNT}/$(u 'midx')"
-        roda "U+F02A (outside the swap range) is allowed" touch "${MNT}/$(u 'logo')"
-        ex="${MNT}/$(u 'realcolon')"
+        roda "U+F029 in the middle is allowed" touch "${MNT}/$(u 'mid\uf029x')"
+        roda "U+F02A (outside the swap range) is allowed" touch "${MNT}/$(u 'logo\uf02a')"
+        ex="${MNT}/$(u 'real\uf022colon')"
         igual "existing ':' file is listed and readable" "$(cat "${ex}" 2>&1)" "existing"
         roda "existing ':' file accepts an append" sh -c "echo more >> '${ex}'"
         roda "existing ':' file can be renamed" mv "${ex}" "${MNT}/renamed.txt"
         igual "renamed file has both lines" "$(tr '\n' ' ' < "${MNT}/renamed.txt")" "existing more "
-        roda "existing ':' file can be deleted" rm "${MNT}/$(u 'delme')"
+        roda "existing ':' file can be deleted" rm "${MNT}/$(u 'del\uf022me')"
         desmontar
         disco="$(nomes_no_disco)"
         nao_contem "no refused name reached the disk" "${disco}" "lit"
@@ -310,7 +317,8 @@ for opcoes in "${BASE}" "${BASE/sfmconv/nosfmconv},windows_names"; do
     novo_img estresse 2g && montar "${opcoes}" && {
         rm -rf "${TMP}/ref"; mkdir -p "${TMP}/ref"
         if saida="$(limite 1200 python3 -I "${RAIZ}/scripts/estresse.py" "${TMP}/ref" "${MNT}" "${OPERACOES}" 2>&1)"; then
-            ok "no divergence ($(case "${opcoes}" in *windows_names*) echo "nosfmconv,windows_names" ;; *) echo "product defaults" ;; esac))"
+            case "${opcoes}" in *windows_names*) qual="nosfmconv,windows_names" ;; *) qual="product defaults" ;; esac
+            ok "no divergence (${qual})"
         else
             falha "estresse.py with ${opcoes}: $(printf '%s' "${saida}" | tail -5)"
         fi

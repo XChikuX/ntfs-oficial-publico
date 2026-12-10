@@ -59,10 +59,20 @@ Should work even with SIP on, because OpenCore puts the kext in the kernel befor
    `Enabled` = `true`.
 4. Restart.
 
-Known gap: the kext is normally loaded by `load_ntfsoficial`, which also sets
-`vfs.generic.ntfsoficial.tunables.allow_other=1` and the admin group (without them, mounting from the Finder fails).
-With the kext injected, that step doesn't run by itself after a restart. Option B needs an adjustment (e.g. the NTFS
-Oficial service setting both `sysctl` values at startup). That's why option A is the recommended one.
+OpenCore puts the kext in the boot kernel collection, but nothing starts it by itself: the kext has no
+`IOKitPersonalities`. `kmutil showloaded --list-only` then shows nothing, and
+`kmutil showloaded --show unloaded --list-only | grep ntfsoficial` shows it present with index 0. Starting it and
+setting `vfs.generic.ntfsoficial.tunables.allow_other=1` and the admin group (without them, mounting from the Finder
+fails) is the job of `load_ntfsoficial`, which comes with the `.pkg` from step 1:
+
+- since the fix of 10/12/2026 the NTFS Oficial service runs `load_ntfsoficial` at startup, and `load_ntfsoficial`
+  applies both settings even when the kext is already running
+  ([fix](../correcoes/2026-12-10_kext-iniciado-por-outro-sem-ajustes.md));
+- without the `.pkg`, or on an older version, start it by hand after each restart with
+  `sudo kmutil load -b com.danielmanske.ntfsoficial.filesystems.ntfsoficial`. The two settings then stay at 0.
+
+⚠️ Not tested yet: option B with the `.pkg` that has this fix, over a real restart. Option A is still the recommended
+one.
 
 ## Updating later
 
@@ -77,7 +87,8 @@ Oficial service setting both `sysctl` values at startup). That's why option A is
 | Go back to read-only through Apple's NTFS driver, without uninstalling | `sudo defaults write /Library/Preferences/com.danielmanske.ntfsoficial DisableDriver -int 1` and restart. To undo: `sudo defaults delete /Library/Preferences/com.danielmanske.ntfsoficial DisableDriver` |
 | Uninstall | see the [regular guide](INSTALL.md#uninstall) |
 | Which drive is which | the numbers (`diskN`) change on every boot: identify drives by name (`diskutil list`) |
-| Is the kext loaded? | `kmutil showloaded --list-only \| grep ntfsoficial` and `csrutil status` |
+| Is the kext loaded? | `kmutil showloaded --list-only \| grep ntfsoficial` and `csrutil status`. Present but not started (option B): `kmutil showloaded --show unloaded --list-only \| grep ntfsoficial` |
+| Did the service load it at startup? | `/usr/bin/log show --last boot --predicate 'eventMessage CONTAINS "startup:"' \| grep ntfsoficial` |
 | What the installer did | `cat /private/var/log/ntfsoficial-instalacao.log` (says whether you still need to allow the kext or the macOS is incompatible) |
 | Detection and mount log | `/usr/bin/log show --last 15m --predicate 'subsystem == "com.danielmanske.ntfsoficial"'` (in zsh, plain `log` is a built-in and shows nothing) |
 | Drive became read-only through Apple's driver | the kext still needs to be allowed in Privacy & Security + restart; the log shows `kext did not load (load_ntfsoficial = 1)` |

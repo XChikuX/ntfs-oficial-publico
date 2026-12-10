@@ -2,7 +2,7 @@
 # Runs every test this Mac can run and prints one table: PASSED / FAILED / SKIPPED (with the reason).
 # Exit status 0 only if nothing FAILED. Guide: docs/testes/COMO-TESTAR.md.
 #   bash scripts/testar-tudo.sh              all levels whose requirements are met
-#   bash scripts/testar-tudo.sh --nivel 0    only level 0 (~2 min, Command Line Tools only; all a CI runner can run)
+#   bash scripts/testar-tudo.sh --nivel 0    only level 0 (~2 min, Command Line Tools only; what CI runs)
 #   bash scripts/testar-tudo.sh --nivel 1    levels 0 and 1 (adds the driver on fuse-t, ~10 min)
 #   bash scripts/testar-tudo.sh --rapido     shorter stress runs in levels 1 and 2
 # Level 0: sources, patches, scripts, C programs, docs links, app build and unit tests
