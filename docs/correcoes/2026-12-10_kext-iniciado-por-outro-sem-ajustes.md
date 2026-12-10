@@ -42,8 +42,9 @@ Not checked with REA for this fix.
   at startup it runs `load_ntfsoficial` once, in the background so shutdown handling is not delayed. Code 0: loaded
   and set up. 1 (needs approval) or 2 (not found): logged, no retry. Anything else is retried up to 6 times, 10 s
   apart, because early in boot the system's kext service may not answer yet. Skipped when `DisableDriver = 1`.
-  `desmontar-ao-desligar.sh --carregar` does the same once by hand. Results go to the system log with the tag
-  `ntfsoficial` ("startup: ...").
+  `desmontar-ao-desligar.sh --carregar` does the same once by hand. Results go to the system log through `logger`
+  (tag `ntfsoficial`, which `log show --style compact` does not print): read them with
+  `/usr/bin/log show --last boot --style compact --predicate 'process == "logger" AND eventMessage BEGINSWITH "startup:"'`.
 - `scripts/testar-fontes.sh` (level 0) now compiles the patched `load_ntfsoficial` from the prepared sources.
 
 Not done: a personality in the kext's `Info.plist` (`IOClass` `IOService`, `IOProviderClass` `IOResources`), which
@@ -59,9 +60,12 @@ rebuilding, by editing the `Info.plist` of the copy in `EFI/OC/Kexts`.
 - The startup function was run against a fake `load_ntfsoficial` returning scripted codes: 0 (logged, done), 1 and 2
   (logged, no retry), 255 twice then 0 (loaded on the 3rd try), 255 six times (gives up and logs the code), helper
   missing (logged). In service mode, SIGTERM during the retries still unmounts and exits within 1 s.
-- **Not checked yet:** a real boot with the package installed, the real `load_ntfsoficial` running as root, and how
-  `KextManagerLoadKextWithURL` behaves when the same kext is also in the boot collection (OpenCore injection plus the
-  package). Needs the build (Xcode).
+- **Real boot (10/12/2026, 15:34, the Hackintosh above, package installed, kext also injected by OpenCore):** the
+  service logged `startup: kext loaded and set up (try 1)` at 15:34:47.5. `kernelmanagerd` resolved the request for
+  `/Library/Filesystems/ntfsoficial.fs/Contents/Extensions/ntfsoficial.kext` to the copy already in the boot kernel
+  collection ("in loaded boot kernel collection") and started it. The service's run and the first two mounts called
+  `load_ntfsoficial` within the same second; all succeeded. Afterwards `allow_other = 1`, `admin_group = 80`, and both
+  NTFS volumes mounted read/write through NTFS Oficial.
 
 ## How to revert
 

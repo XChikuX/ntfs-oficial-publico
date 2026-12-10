@@ -88,7 +88,7 @@ one.
 | Uninstall | see the [regular guide](INSTALL.md#uninstall) |
 | Which drive is which | the numbers (`diskN`) change on every boot: identify drives by name (`diskutil list`) |
 | Is the kext loaded? | `kmutil showloaded --list-only \| grep ntfsoficial` and `csrutil status`. Present but not started (option B): `kmutil showloaded --show unloaded --list-only \| grep ntfsoficial` |
-| Did the service load it at startup? | `/usr/bin/log show --last boot --predicate 'eventMessage CONTAINS "startup:"' \| grep ntfsoficial` |
+| Did the service load it at startup? | `/usr/bin/log show --last boot --style compact --predicate 'process == "logger" AND eventMessage BEGINSWITH "startup:"'` (expected: `startup: kext loaded and set up (try 1)`). Don't add `\| grep ntfsoficial`: the compact format does not print logger's tag |
 | What the installer did | `cat /private/var/log/ntfsoficial-instalacao.log` (says whether you still need to allow the kext or the macOS is incompatible) |
 | Detection and mount log | `/usr/bin/log show --last 15m --predicate 'subsystem == "com.danielmanske.ntfsoficial"'` (in zsh, plain `log` is a built-in and shows nothing) |
 | Drive became read-only through Apple's driver | the kext still needs to be allowed in Privacy & Security + restart; the log shows `kext did not load (load_ntfsoficial = 1)` |
