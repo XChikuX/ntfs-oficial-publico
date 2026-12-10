@@ -18,7 +18,7 @@ OPERACOES=1500; [ "${RAPIDO}" = 1 ] && OPERACOES=300
 
 DRV="${SAIDA}/bin/${NOME}"; BIN="${SAIDA}/bin"
 NP="${BUILD}/src-$(uname -m)/ntfs-3g/ntfsprogs"     # ntfscp/ntfscat are not copied to build/out/bin
-TMP="$(pasta_temporaria)"; M="${TMP}/mp"; mkdir -p "${M}"
+pasta_temporaria; TMP="${CT_TMP}"; M="${TMP}/mp"; mkdir -p "${M}"
 PART=""
 encerrar() { umount "${M}" 2> /dev/null; soltar_imagem; limpar_temporaria; }
 trap encerrar EXIT

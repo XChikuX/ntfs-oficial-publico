@@ -18,6 +18,8 @@ xcuserdata/
 *.o
 *.a
 *.dSYM/
+__pycache__/
+*.pyc
 
 # Gerados (kext, ferramentas, pacotes)
 *.kext/

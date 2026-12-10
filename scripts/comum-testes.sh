@@ -50,13 +50,27 @@ montado() { mount | grep -F -- " on $1 (" > /dev/null; }
 # limite <seconds> <command...>: kills the command after the limit (macOS has no timeout(1) by default)
 limite() { local s="$1"; shift; perl -e 'alarm shift; exec @ARGV or die "exec: $!\n"' "${s}" "$@"; }
 
-# pasta_temporaria: a new folder outside the repository for images and mount points; removed by limpar_temporaria
+# pasta_temporaria: a new folder outside the repository for images and mount points, left in CT_TMP
+# (read it into TMP: `pasta_temporaria; TMP="${CT_TMP}""). Call it directly, never in $(...): that runs in a
+# subshell, which cannot set CT_TMP, and limpar_temporaria then leaves the folder and its images behind.
 pasta_temporaria() {
+    local d
     # pwd -P: /var/folders is a symlink to /private/var/folders, and mount(8) shows the resolved path
-    CT_TMP="$(cd "$(mktemp -d "${TMPDIR:-/tmp}/ntfsoficial-testes.XXXXXX")" && pwd -P)"
-    echo "${CT_TMP}"
+    d="$(mktemp -d "${TMPDIR:-/tmp}/ntfsoficial-testes.XXXXXX")" || pular_tudo "could not create a temporary folder"
+    CT_TMP="$(cd "${d}" && pwd -P)" || pular_tudo "could not enter the temporary folder ${d}"
 }
-limpar_temporaria() { [ -n "${CT_TMP:-}" ] && [ -d "${CT_TMP}" ] && rm -rf "${CT_TMP}"; return 0; }
+# limpar_temporaria: removes that folder, unless something is still mounted below it (rm -rf would go through the
+# mount and delete the contents of the test volume instead of the image file)
+limpar_temporaria() {
+    if [ -n "${CT_TMP:-}" ] && [ -d "${CT_TMP}" ]; then
+        if mount | grep -F -- " on ${CT_TMP}/" > /dev/null; then
+            echo "  WARNING: something is still mounted below ${CT_TMP}; the folder was left in place" >&2
+        else
+            rm -rf "${CT_TMP}"
+        fi
+    fi
+    return 0
+}
 
 # codepoints <text>: the text as U+XXXX code points (to compare names without relying on the terminal)
 codepoints() { python3 -I -c 'import sys; print(" ".join("U+%04X" % ord(c) for c in sys.argv[1]))' "$1"; }

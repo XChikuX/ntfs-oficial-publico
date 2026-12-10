@@ -13,7 +13,7 @@ source "$(dirname "$0")/config.sh"
 source "${RAIZ}/scripts/comum-testes.sh"
 cd "${RAIZ}"
 existe_comando clang || pular_tudo "clang not found: install the Command Line Tools (xcode-select --install)"
-TMP="$(pasta_temporaria)"; trap limpar_temporaria EXIT
+pasta_temporaria; TMP="${CT_TMP}"; trap limpar_temporaria EXIT
 
 secao "1. Submodules"
 SUBMODULOS="$(git submodule status 2>&1)"
@@ -62,7 +62,9 @@ done
 [ -z "${ruins}" ] && ok "bash -n on every shell script" || falha "bash -n:${ruins}"
 ruins=""
 for f in $(git ls-files '*.py'); do
-    PYTHONPYCACHEPREFIX="${TMP}/pyc" python3 -I -m py_compile "${f}" 2> "${TMP}/pyc.err" || ruins="${ruins} ${f}: $(tail -1 "${TMP}/pyc.err")"
+    # -X pycache_prefix, not PYTHONPYCACHEPREFIX: -I makes Python ignore PYTHON* variables, and the .pyc would land in
+    # scripts/__pycache__, inside the repository. This folder goes away with the temporary folder.
+    python3 -I -X pycache_prefix="${TMP}/pyc" -m py_compile "${f}" 2> "${TMP}/pyc.err" || ruins="${ruins} ${f}: $(tail -1 "${TMP}/pyc.err")"
 done
 [ -z "${ruins}" ] && ok "every Python script compiles" || falha "py_compile:${ruins}"
 
@@ -113,7 +115,7 @@ else falha "broken links:"$'\n'"${saida}"
 fi
 
 secao "7. Nothing generated is tracked"
-gerados="$(git ls-files | grep -E '\.(img|dmg|iso|sparseimage|vhdx?|o|a|dylib|pkg|zip)$|\.kext/|^build/' | head -10)"
+gerados="$(git ls-files | grep -E '\.(img|dmg|iso|sparseimage|vhdx?|o|a|dylib|pkg|zip|pyc)$|\.kext/|^build/' | head -10)"
 [ -z "${gerados}" ] && ok "no disk images or binaries in git" || falha "tracked generated files: ${gerados}"
 
 fim_dos_testes

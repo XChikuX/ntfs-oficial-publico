@@ -10,7 +10,7 @@ source "${RAIZ}/scripts/comum-testes.sh"
 requer_produto
 
 DRV="${DRV:-${SAIDA}/bin/${NOME}}"; BIN="${SAIDA}/bin"
-TMP="$(pasta_temporaria)"; M="${TMP}/mp"; mkdir -p "${M}"
+pasta_temporaria; TMP="${CT_TMP}"; M="${TMP}/mp"; mkdir -p "${M}"
 PART=""
 encerrar() { umount "${M}" 2> /dev/null; soltar_imagem; limpar_temporaria; }
 trap encerrar EXIT

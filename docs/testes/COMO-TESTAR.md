@@ -106,10 +106,11 @@ Known: fuse-t sometimes reports a wrong file size for a moment
 ([desempenho.md](../modulos/desempenho.md)). The level 1 benchmark check retries and says so. The other checks are
 not affected.
 
-## In CI
+## CI
 
-`.github/workflows/testes.yml` runs level 0 on a macOS runner for every push and pull request. Level 1 needs fuse-t,
-and level 2 needs a Mac with the kext approved, so both stay manual.
+This repository has no CI workflow yet. A runner can only run level 0 (`bash scripts/testar-tudo.sh --nivel 0`),
+which needs the Command Line Tools and the submodules and touches no disk. Level 1 needs fuse-t, and level 2 needs a
+Mac with the kext approved, so both stay manual.
 
 ## Other measurements (not pass/fail)
 

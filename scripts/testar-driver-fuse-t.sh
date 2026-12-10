@@ -32,7 +32,7 @@ existe_comando glibtoolize || existe_comando libtoolize || FALTA="${FALTA} libto
 [ -f "${TERCEIROS}/ntfs-3g/src/lowntfs-3g.c" ] || pular_tudo "terceiros/ntfs-3g not checked out (git submodule update --init terceiros/ntfs-3g)"
 
 DIR="${BUILD}/fuse-t"; N3G="${DIR}/ntfs-3g"; DRV="${N3G}/src/lowntfs-3g"; P="${N3G}/ntfsprogs"
-TMP="$(pasta_temporaria)"; MNT="${TMP}/mnt"; mkdir -p "${MNT}"
+pasta_temporaria; TMP="${CT_TMP}"; MNT="${TMP}/mnt"; mkdir -p "${MNT}"
 DRVPID=""
 encerrar() {
     if [ -n "${DRVPID}" ]; then umount "${MNT}" 2> /dev/null || umount -f "${MNT}" 2> /dev/null; sleep 1; kill "${DRVPID}" 2> /dev/null; fi

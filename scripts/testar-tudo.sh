@@ -2,7 +2,7 @@
 # Runs every test this Mac can run and prints one table: PASSED / FAILED / SKIPPED (with the reason).
 # Exit status 0 only if nothing FAILED. Guide: docs/testes/COMO-TESTAR.md.
 #   bash scripts/testar-tudo.sh              all levels whose requirements are met
-#   bash scripts/testar-tudo.sh --nivel 0    only level 0 (~2 min, any Mac with the Command Line Tools; what CI runs)
+#   bash scripts/testar-tudo.sh --nivel 0    only level 0 (~2 min, Command Line Tools only; all a CI runner can run)
 #   bash scripts/testar-tudo.sh --nivel 1    levels 0 and 1 (adds the driver on fuse-t, ~10 min)
 #   bash scripts/testar-tudo.sh --rapido     shorter stress runs in levels 1 and 2
 # Level 0: sources, patches, scripts, C programs, docs links, app build and unit tests
@@ -15,9 +15,13 @@ source "$(dirname "$0")/config.sh"
 NIVEL=2; RAPIDO=""
 while [ $# -gt 0 ]; do
     case "$1" in
-        --nivel) NIVEL="${2:?--nivel 0, 1 or 2}"; shift 2 ;;
+        --nivel) case "${2:?--nivel 0, 1 or 2}" in
+                      0|1|2) ;;
+                      *) echo "--nivel: expected 0, 1 or 2, got '$2'"; exit 2 ;;
+                  esac
+                  NIVEL="$2"; shift 2 ;;
         --rapido) RAPIDO="--rapido"; shift ;;
-        -h|--help) sed -n '2,12p' "$0"; exit 0 ;;
+        -h|--help) sed -n '2,11p' "$0"; exit 0 ;;
         *) echo "unknown option: $1 (see --help)"; exit 2 ;;
     esac
 done
