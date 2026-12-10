@@ -8,6 +8,8 @@
 #   - case-only rename of a file and of a folder keeps the file (patch 0011; upstream ignore_case deleted it)
 #   - renaming one hard link onto another changes nothing, as POSIX and HFS+/APFS do (patch 0011)
 #   - a folder with names over 255 UTF-8 bytes still lists (finding #1; patch 0009 cuts at a whole character)
+#   - a handle to a deleted folder never reaches the folder that took over its MFT record; it gets "no such file"
+#     (patch 0012; before it, the driver's inode cache served the new folder for the old number)
 #   - random operations checked against a reference folder (scripts/estresse.py)
 set -uo pipefail
 source "$(dirname "$0")/config.sh"
@@ -76,7 +78,37 @@ else
     pulou "long names: ${NP}/ntfscp not found (built by scripts/compilar-usuario.sh)"
 fi
 
-secao "3. Stress: ${OPERACOES} random operations checked against a reference folder"
+secao "3. A handle to a deleted folder (patch 0012)"
+montar && {
+    if saida="$(python3 -I - "${M}" <<'EOF'
+import os, sys, errno
+m = sys.argv[1]; maus = []; reusos = 0
+for t in range(1, 6):
+    a = f"{m}/A{t}"; os.mkdir(a); open(a + "/x", "w").write("from A")
+    rec = os.stat(a).st_ino                       # st_ino is the MFT record number
+    fd = os.open(a, os.O_RDONLY); os.unlink(a + "/x"); os.rmdir(a)
+    reusado = False
+    for i in range(20):                           # new folders until one takes over the record of A
+        b = f"{m}/B{t}_{i}"; os.mkdir(b); open(b + "/x", "w").write("from B")
+        reusado |= os.stat(b).st_ino == rec
+    reusos += reusado
+    try:
+        os.stat("x", dir_fd=fd); r = "found x (reached another folder)"
+    except OSError as e:
+        r = errno.errorcode.get(e.errno, str(e.errno))
+    os.close(fd)
+    if r != "ENOENT":
+        maus.append(f"trial {t} (record reused: {reusado}): {r}")
+print("; ".join(maus) if maus else f"5 trials, record reused in {reusos}")
+sys.exit(1 if maus else 0)
+EOF
+)"; then ok "a lookup through the stale handle answers 'no such file' (${saida})"
+    else falha "lookup through a handle to a deleted folder: ${saida}; expected ENOENT"
+    fi
+    desmontar
+}
+
+secao "4. Stress: ${OPERACOES} random operations checked against a reference folder"
 soltar_imagem
 imagem_anexada "${TMP}/e.dmg" 2g ESTRESSE && montar && {
     mkdir -p "${TMP}/ref"

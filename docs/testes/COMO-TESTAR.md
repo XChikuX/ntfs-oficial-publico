@@ -85,7 +85,7 @@ and the kext's handling of long names. Level 2 covers them.
 | `testar-automatico.sh` | An NTFS image attached like a plugged-in disk is mounted by NTFS Oficial; write, eject |
 | `testar-casos-especiais.sh` | Hibernated, dirty journal, Windows cache, recoverable journal, disabled driver |
 | `testar-finder-sfm.sh` | `chflags hidden/uchg`, creation date, volume rename (0007); SFM names (0008) |
-| `testar-driver-kext.sh` | `pathconf` case-insensitive; case-only rename of a file and a folder; hard-link rename does nothing; long names list; `estresse.py` |
+| `testar-driver-kext.sh` | `pathconf` case-insensitive; case-only rename of a file and a folder; hard-link rename does nothing; long names list; a handle to a deleted folder gets "no such file", never the folder that took over its record (0012); `estresse.py` |
 | `testar-abrir-so-eventos.sh` | The "events only" open of file sharing (smbd) does not bring the kext down |
 | `testar-interrupcao.sh` | An interrupted request does not hang the disk |
 

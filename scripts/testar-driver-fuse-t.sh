@@ -43,7 +43,7 @@ trap encerrar EXIT
 # ---- 1. build
 secao "1. Build against fuse-t (${FUSET_INC})"
 # Rebuild when the NTFS-3G commit, the patches, the m4 macros or the build recipe below (RECEITA) change
-RECEITA=1
+RECEITA=2   # 2: LT_MULTI_MODULE (see scripts/compilar-usuario.sh)
 CARIMBO="$( { echo "${RECEITA} ${FUSET_INC} ${FUSET_LIB}"; git -C "${TERCEIROS}/ntfs-3g" rev-parse HEAD; cat "${RAIZ}"/driver/patches/*.patch "${RAIZ}"/driver/m4/*.m4; } | shasum | cut -c1-16)"
 if [ -x "${DRV}" ] && [ "$(cat "${DIR}/carimbo" 2> /dev/null)" = "${CARIMBO}" ]; then
     ok "driver already built from these sources (${DIR})"
@@ -56,7 +56,7 @@ else
         mkdir -p "${N3G}/m4"; cp "${RAIZ}"/driver/m4/*.m4 "${N3G}/m4/"
         for p in "${RAIZ}"/driver/patches/*.patch; do echo "== $(basename "${p}")"; patch -d "${DIR}" -p1 --forward < "${p}"; done
         cd "${N3G}"; ./autogen.sh
-        env ac_cv_header_libintl_h=no \
+        env ac_cv_header_libintl_h=no LT_MULTI_MODULE=1 \
             FUSE_MODULE_CFLAGS="-I${FUSET_INC} -D_FILE_OFFSET_BITS=64 -D_DARWIN_USE_64_BIT_INODE" \
             FUSE_MODULE_LIBS="-L${FUSET_LIB} -Wl,-rpath,${FUSET_LIB} -lfuse-t -liconv" \
             CFLAGS="-std=gnu17 -O2" \

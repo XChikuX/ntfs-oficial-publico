@@ -32,7 +32,10 @@ It also happened with the driver that was installed (block mode, synchronous), t
 new file arrive with a different number, and the kext creates a new vnode. The first version of 0004 computed the number from the
 reference that came from the lookup by name — which sometimes comes without the sequence — and the same file got two
 numbers: appending and then renaming lost the appended part. Fixed by always computing from the opened record.
-`ntfs_inode_open()` checks the sequence ("wrong SeqNo"), so an old vnode never reaches the new file.
+`ntfs_inode_open()` checks the sequence ("wrong SeqNo"), so an old vnode never reaches the new file. *Corrected on
+10/12/2026: only on a cache miss. Its inode cache matches the record number alone, so a cache hit served the new file
+for the old number, and a miss answered `EIO`, which the kext keeps. Fixed by `driver/patches/0012`
+([2026-12-10_numero-velho-abria-arquivo-novo.md](2026-12-10_numero-velho-abria-arquivo-novo.md)).*
 
 No kext change (no need to approve or restart).
 

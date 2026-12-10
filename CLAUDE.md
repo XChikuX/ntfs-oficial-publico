@@ -12,7 +12,7 @@ kext (a renamed osxfuse 3), the NTFS-3G driver with macOS patches, and a SwiftUI
 | Path | What |
 |---|---|
 | `kext/patches/` | Patches applied to `terceiros/osxfuse` (the kext and its libfuse) |
-| `driver/patches/0001..0011` | Patches applied to `terceiros/ntfs-3g` (paths start with `ntfs-3g/`, apply with `-p1`) |
+| `driver/patches/0001..0013` | Patches applied to `terceiros/ntfs-3g` (paths start with `ntfs-3g/`, apply with `-p1`) |
 | `driver/m4/` | Autoconf macros NTFS-3G needs (copied into `ntfs-3g/m4/`) |
 | `ferramentas/ntfsoficial_util/` | Mount helper in C. `montar.c` builds the driver's mount options |
 | `scripts/` | Build, install and test scripts. Settings in `scripts/config.sh` |

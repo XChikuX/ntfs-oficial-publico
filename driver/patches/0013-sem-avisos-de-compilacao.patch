@@ -1,0 +1,404 @@
+NTFS-3G: every compiler and autoconf warning of the build, fixed at the source
+
+Real bugs among them:
+- libntfs-3g/ea.c: ntfs_need_ea() created the EA_INFORMATION from one uninitialized byte, which ntfs_attr_add()
+  copies as sizeof(EA_INFORMATION) bytes: a read past it on the stack. Now a zeroed constant of the right size, and
+  larger sizes are refused (callers pass 8 and 0).
+- src/ntfs-3g.c (high-level driver, not shipped): with --disable-plugins, creating in a folder with a reparse point
+  left "ni" uninitialized and then tested it. Set to NULL, as lowntfs-3g.c already does.
+
+The rest:
+- both drivers: daemon(3) is deprecated on macOS; ntfs_daemonize() in ntfs-3g_common.c does the steps of Apple's own
+  daemon() (Libc gen/FreeBSD/daemon.c) minus the private move_to_root_bootstrap(), which the deprecation is about.
+- lowntfs-3g.c: unpriv_fuseblk_msg defined but unused on macOS since patch 0001 turned its use off: same condition.
+- attrib.c: "n" counted runs and was never read; the walks that position xrl stay.
+- collate.c, dir.c, unistr.c: address of the packed member file_name taken with & and a cast; written as the rest of
+  libntfs-3g does (array decay). Same pointer; 2-byte aligned (offset 0x42, records and keys 8-byte aligned).
+- object_id.c, reparse.c: the "dummy" value passed with size 0 is a zero constant (never read).
+- ioctl.c: FITRIM/BLKDISCARD are Linux (fstrim); on macOS no trimming here by design, stated instead of a #warning.
+- ntfswipe.c: const int is not a constant expression in C (VLA folded by the compiler): enum constants.
+- ntfsprogs/utils.c: "col" only fed ntfs_log_debug(), which is empty without DEBUG: computed inside the call.
+- configure.ac: AC_GNU_SOURCE -> AC_USE_SYSTEM_EXTENSIONS (what autoconf 2.73 maps it to; AC_PREREQ 2.60) and the
+  obsolete AC_HEADER_STDC removed (STDC_HEADERS is not used).
+
+--- a/ntfs-3g/configure.ac
++++ b/ntfs-3g/configure.ac
+@@ -23,7 +23,7 @@
+ # Foundation,Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
+ 
+ # Autoconf
+-AC_PREREQ(2.59)
++AC_PREREQ(2.60)
+ AC_INIT([ntfs-3g],[2026.9.28],[ntfs-3g-devel@lists.sf.net])
+ LIBNTFS_3G_VERSION="91"
+ AC_CONFIG_SRCDIR([src/ntfs-3g.c])
+@@ -185,8 +185,8 @@
+ 	]
+ )
+ 
+-# pthread_rwlock_t requires _GNU_SOURCE
+-AC_GNU_SOURCE
++# pthread_rwlock_t requires _GNU_SOURCE (AC_USE_SYSTEM_EXTENSIONS defines it; AC_GNU_SOURCE is its obsolete name)
++AC_USE_SYSTEM_EXTENSIONS
+ 
+ # Programs
+ AC_PROG_CC(gcc cc)
+@@ -471,8 +471,7 @@
+ 	)
+ fi
+ 
+-# Checks for header files.
+-AC_HEADER_STDC
++# Checks for header files. (AC_HEADER_STDC is obsolete; STDC_HEADERS is not used)
+ AC_HEADER_MAJOR
+ AC_CHECK_HEADERS([ctype.h fcntl.h libgen.h libintl.h limits.h locale.h \
+ 	mntent.h stddef.h stdint.h stdlib.h stdio.h stdarg.h string.h \
+--- a/ntfs-3g/libntfs-3g/attrib.c
++++ b/ntfs-3g/libntfs-3g/attrib.c
+@@ -1554,7 +1554,6 @@
+ 			 */
+ 		if (endblock < rl[0].length) {
+ 			runlist_element *xrl;
+-			int n;
+ 
+ 			/*
+ 			 * we have to split into three parts if the run
+@@ -1568,11 +1567,8 @@
+ 				}
+ 				na->unused_runs -= 2;
+ 				xrl = rl;
+-				n = 0;
+-				while (xrl->length) {
++				while (xrl->length)
+ 					xrl++;
+-					n++;
+-				}
+ 				do {
+ 					xrl[2] = *xrl;
+ 					xrl--;
+@@ -1597,11 +1593,8 @@
+ 				}
+ 				na->unused_runs--;
+ 				xrl = rl;
+-				n = 0;
+-				while (xrl->length) {
++				while (xrl->length)
+ 					xrl++;
+-					n++;
+-				}
+ 				do {
+ 					xrl[1] = *xrl;
+ 					xrl--;
+@@ -1625,7 +1618,6 @@
+ 		} else {
+ 			if (rl[1].length) {
+ 				runlist_element *xrl;
+-				int n;
+ 
+ 				/*
+ 				 * split into two parts and use the
+@@ -1636,11 +1628,8 @@
+ 				}
+ 				na->unused_runs--;
+ 				xrl = rl;
+-				n = 0;
+-				while (xrl->length) {
++				while (xrl->length)
+ 					xrl++;
+-					n++;
+-				}
+ 				do {
+ 					xrl[1] = *xrl;
+ 					xrl--;
+--- a/ntfs-3g/libntfs-3g/collate.c
++++ b/ntfs-3g/libntfs-3g/collate.c
+@@ -227,9 +227,9 @@
+ 	file_name_attr1 = (const FILE_NAME_ATTR*)data1;
+ 	file_name_attr2 = (const FILE_NAME_ATTR*)data2;
+ 	rc = ntfs_names_full_collate(
+-			(ntfschar*)&file_name_attr1->file_name,
++			file_name_attr1->file_name,
+ 			file_name_attr1->file_name_length,
+-			(ntfschar*)&file_name_attr2->file_name,
++			file_name_attr2->file_name,
+ 			file_name_attr2->file_name_length,
+ 			CASE_SENSITIVE, vol->upcase, vol->upcase_len);
+ 	ntfs_log_trace("Done, returning %i.\n", rc);
+--- a/ntfs-3g/libntfs-3g/dir.c
++++ b/ntfs-3g/libntfs-3g/dir.c
+@@ -331,7 +331,7 @@
+ 		 * know which way in the B+tree we have to go.
+ 		 */
+ 		rc = ntfs_names_full_collate(uname, uname_len,
+-				(ntfschar*)&ie->key.file_name.file_name,
++				ie->key.file_name.file_name,
+ 				ie->key.file_name.file_name_length,
+ 				case_sensitivity, vol->upcase, vol->upcase_len);
+ 		/*
+@@ -452,7 +452,7 @@
+ 		 * know which way in the B+tree we have to go.
+ 		 */
+ 		rc = ntfs_names_full_collate(uname, uname_len,
+-				(ntfschar*)&ie->key.file_name.file_name,
++				ie->key.file_name.file_name,
+ 				ie->key.file_name.file_name_length,
+ 				case_sensitivity, vol->upcase, vol->upcase_len);
+ 		/*
+--- a/ntfs-3g/libntfs-3g/ea.c
++++ b/ntfs-3g/libntfs-3g/ea.c
+@@ -74,9 +74,19 @@
+ 
+ static int ntfs_need_ea(ntfs_inode *ni, ATTR_TYPES type, int size, int flags)
+ {
+-	u8 dummy;
++	/*
++	 * ntfsoficial: initial value of the new attribute, overwritten by the
++	 * caller right after. It was one uninitialized byte, which
++	 * ntfs_attr_add() copied as "size" bytes (sizeof(EA_INFORMATION) for
++	 * the EA_INFORMATION): a read past it on the stack.
++	 */
++	static const u8 zeros[sizeof(EA_INFORMATION)];
+ 	int res;
+ 
++	if ((size < 0) || ((size_t)size > sizeof(zeros))) {
++		errno = EINVAL;
++		return (-1);
++	}
+ 	res = 0;
+ 	if (!ntfs_attr_exist(ni,type, AT_UNNAMED,0)) {
+ 		if (!(flags & XATTR_REPLACE)) {
+@@ -87,7 +97,7 @@
+ 			 */
+ 			if (ni->vol->major_ver >= 3) {
+ 				res = ntfs_attr_add(ni,	type,
+-					AT_UNNAMED,0,&dummy,(s64)size);
++					AT_UNNAMED,0,zeros,(s64)size);
+ 				if (!res) {
+ 					    NInoFileNameSetDirty(ni);
+ 				}
+--- a/ntfs-3g/libntfs-3g/ioctl.c
++++ b/ntfs-3g/libntfs-3g/ioctl.c
+@@ -408,6 +408,11 @@
+ 			range->len = trimmed;
+ 		}
+ 		break;
++#elif defined(__APPLE__)
++	/*
++	 * ntfsoficial: FITRIM and BLKDISCARD are Linux ioctls (fstrim); macOS
++	 * has neither, so trimming is not offered here, by design.
++	 */
+ #else
+ #warning Trimming not supported : FITRIM or BLKDISCARD not defined
+ #endif
+--- a/ntfs-3g/libntfs-3g/object_id.c
++++ b/ntfs-3g/libntfs-3g/object_id.c
+@@ -386,7 +386,7 @@
+ static int add_object_id(ntfs_inode *ni, int flags)
+ {
+ 	int res;
+-	u8 dummy;
++	static const u8 dummy = 0; /* ntfsoficial: size 0, never read */
+ 
+ 	res = -1; /* default return */
+ 	if (!ntfs_attr_exist(ni,AT_OBJECT_ID, AT_UNNAMED,0)) {
+--- a/ntfs-3g/libntfs-3g/reparse.c
++++ b/ntfs-3g/libntfs-3g/reparse.c
+@@ -1200,7 +1200,7 @@
+ 			const char *value, size_t size, int flags)
+ {
+ 	int res;
+-	u8 dummy;
++	static const u8 dummy = 0; /* ntfsoficial: size 0, never read */
+ 	ntfs_inode *xrni;
+ 	ntfs_index_context *xr;
+ 
+--- a/ntfs-3g/libntfs-3g/unistr.c
++++ b/ntfs-3g/libntfs-3g/unistr.c
+@@ -429,7 +429,7 @@
+ void ntfs_file_value_upcase(FILE_NAME_ATTR *file_name_attr,
+ 		const ntfschar *upcase, const u32 upcase_len)
+ {
+-	ntfs_name_upcase((ntfschar*)&file_name_attr->file_name,
++	ntfs_name_upcase(file_name_attr->file_name,
+ 			file_name_attr->file_name_length, upcase, upcase_len);
+ }
+ 
+--- a/ntfs-3g/ntfsprogs/ntfswipe.c
++++ b/ntfs-3g/ntfsprogs/ntfswipe.c
+@@ -1379,7 +1379,7 @@
+ static s64 wipe_logfile(ntfs_volume *vol, int byte, enum action act
+ 	__attribute__((unused)))
+ {
+-	const int NTFS_BUF_SIZE2 = 8192;
++	enum { NTFS_BUF_SIZE2 = 8192 };
+ 	//FIXME(?): We might need to zero the LSN field of every single mft
+ 	//record as well. (But, first try without doing that and see what
+ 	//happens, since chkdsk might pickup the pieces and do it for us...)
+@@ -1491,7 +1491,7 @@
+ 	__attribute__((unused)))
+ {
+ 	// wipe completely, chkdsk doesn't do anything, booting writes header
+-	const int NTFS_BUF_SIZE2 = 4096;
++	enum { NTFS_BUF_SIZE2 = 4096 };
+ 	ntfs_inode *ni;
+ 	ntfs_attr *na;
+ 	s64 len, pos, count;
+--- a/ntfs-3g/ntfsprogs/utils.c
++++ b/ntfs-3g/ntfsprogs/utils.c
+@@ -911,26 +911,22 @@
+  */
+ void utils_dump_mem(void *buf, int start, int length, int flags)
+ {
+-	int off, i, s, e, col;
++	int off, i, s, e;
+ 	u8 *mem = buf;
+ 
+ 	s =  start                & ~15;	// round down
+ 	e = (start + length + 15) & ~15;	// round up
+ 
+ 	for (off = s; off < e; off += 16) {
+-		col = 30;
+-		if (flags & DM_RED)
+-			col += 1;
+-		if (flags & DM_GREEN)
+-			col += 2;
+-		if (flags & DM_BLUE)
+-			col += 4;
+ 		if (flags & DM_INDENT)
+ 			ntfs_log_debug("\t");
+ 		if (flags & DM_BOLD)
+ 			ntfs_log_debug("\e[01m");
+ 		if (flags & (DM_RED | DM_BLUE | DM_GREEN | DM_BOLD))
+-			ntfs_log_debug("\e[%dm", col);
++			ntfs_log_debug("\e[%dm", 30
++				+ ((flags & DM_RED) ? 1 : 0)
++				+ ((flags & DM_GREEN) ? 2 : 0)
++				+ ((flags & DM_BLUE) ? 4 : 0));
+ 		if (off == s)
+ 			ntfs_log_debug("%6.6x ", start);
+ 		else
+--- a/ntfs-3g/src/lowntfs-3g.c
++++ b/ntfs-3g/src/lowntfs-3g.c
+@@ -302,11 +302,14 @@
+ "Please see more information at\n"
+ "https://github.com/tuxera/ntfs-3g/wiki/NTFS-3G-FAQ\n";
+ 
++/* ntfsoficial: same condition as its only use (patch 0001 turned that use off on macOS) */
++#if !defined(__APPLE__)
+ static const char *unpriv_fuseblk_msg =
+ "Unprivileged user can not mount NTFS block devices using the external FUSE\n"
+ "library. Either mount the volume as root, or rebuild NTFS-3G with integrated\n"
+ "FUSE support and make it setuid root. Please see more information at\n"
+ "https://github.com/tuxera/ntfs-3g/wiki/NTFS-3G-FAQ\n";
++#endif
+ #endif	
+ 
+ 
+@@ -4889,7 +4892,7 @@
+ static void setup_logging(char *parsed_options)
+ {
+ 	if (!ctx->no_detach) {
+-		if (daemon(0, ctx->debug))
++		if (ntfs_daemonize(ctx->debug))
+ 			ntfs_log_error("Failed to daemonize.\n");
+ 		else if (!ctx->debug) {
+ #ifndef DEBUG
+--- a/ntfs-3g/src/ntfs-3g.c
++++ b/ntfs-3g/src/ntfs-3g.c
+@@ -2161,6 +2161,7 @@
+ 			}
+ 			free(reparse);
+ #else /* DISABLE_PLUGINS */
++			ni = (ntfs_inode*)NULL;
+ 			errno = EOPNOTSUPP;
+ #endif /* DISABLE_PLUGINS */
+ 		} else {
+@@ -4298,7 +4299,7 @@
+ static void setup_logging(char *parsed_options)
+ {
+ 	if (!ctx->no_detach) {
+-		if (daemon(0, ctx->debug))
++		if (ntfs_daemonize(ctx->debug))
+ 			ntfs_log_error("Failed to daemonize.\n");
+ 		else if (!ctx->debug) {
+ #ifndef DEBUG
+--- a/ntfs-3g/src/ntfs-3g_common.c
++++ b/ntfs-3g/src/ntfs-3g_common.c
+@@ -46,6 +46,9 @@
+ 
+ #include <getopt.h>
+ #include <fuse.h>
++#include <fcntl.h>
++#include <signal.h>
++#include <unistd.h>
+ 
+ #include "compat.h"
+ #include "inode.h"
+@@ -1042,3 +1045,58 @@
+ }
+ 
+ #endif /* HAVE_SETXATTR */
++
++/*
++ *		Detach from the terminal and run in the background, like
++ *	daemon(0, noclose): used by both drivers.
++ *
++ *	ntfsoficial: daemon(3) is deprecated on macOS. There, the same steps as
++ *	Apple's own daemon() in Libc (gen/FreeBSD/daemon.c): ignore SIGHUP
++ *	across the fork, setsid, chdir("/"), stdin/stdout/stderr to /dev/null
++ *	unless noclose. Left out: move_to_root_bootstrap(), a private Libc call
++ *	that moves the process to the root Mach bootstrap namespace and is what
++ *	the deprecation is about; the drivers only talk to the FUSE device.
++ *	Elsewhere, daemon() as before.
++ */
++
++int ntfs_daemonize(int noclose)
++{
++#ifdef __APPLE__
++	struct sigaction osa, sa;
++	pid_t newgrp;
++	int fd, oerrno, osa_ok;
++
++	/* A SIGHUP may be thrown when the parent exits below. */
++	sigemptyset(&sa.sa_mask);
++	sa.sa_handler = SIG_IGN;
++	sa.sa_flags = 0;
++	osa_ok = sigaction(SIGHUP, &sa, &osa);
++	switch (fork()) {
++	case -1:
++		return (-1);
++	case 0:
++		break;
++	default:
++		_exit(0);
++	}
++	newgrp = setsid();
++	oerrno = errno;
++	if (osa_ok != -1)
++		sigaction(SIGHUP, &osa, NULL);
++	if (newgrp == -1) {
++		errno = oerrno;
++		return (-1);
++	}
++	(void)chdir("/");
++	if (!noclose && ((fd = open("/dev/null", O_RDWR, 0)) != -1)) {
++		(void)dup2(fd, STDIN_FILENO);
++		(void)dup2(fd, STDOUT_FILENO);
++		(void)dup2(fd, STDERR_FILENO);
++		if (fd > 2)
++			(void)close(fd);
++	}
++	return (0);
++#else
++	return (daemon(0, noclose));
++#endif
++}
+--- a/ntfs-3g/src/ntfs-3g_common.h
++++ b/ntfs-3g/src/ntfs-3g_common.h
+@@ -222,4 +222,6 @@
+ 
+ #endif /* DISABLE_PLUGINS */
+ 
++int ntfs_daemonize(int noclose);
++
+ #endif /* _NTFS_3G_COMMON_H */
