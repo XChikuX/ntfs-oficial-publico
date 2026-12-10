@@ -1,14 +1,21 @@
 #!/bin/bash
-# Tests, without sudo, patches 0007 (Finder metadata: chflags, creation date, volume name) and 0008 (SFM names).
-# Uses the driver built in build/src-arm64 (or DRV=path) mounted directly as the user, on a test disk image.
-# Usage: scripts/testar-finder-sfm.sh
+# Level 2: patches 0007 (Finder metadata: chflags, creation date, volume name) and 0008 (SFM names) on the NTFS Oficial
+# kext. Needs the build (scripts/compilar.sh) and the installed package with kext VERSAO_KEXT. No sudo, no real disk:
+# a disk image in a temporary folder, attached without mounting, mounted by the built driver as the user.
+#   bash scripts/testar-finder-sfm.sh
+# DRV=<driver> tests another driver (default: build/out/bin/ntfsoficial).
 set -uo pipefail
-R="$(cd "$(dirname "$0")/.." && pwd)"
-DRV="${DRV:-${R}/build/src-arm64/ntfs-3g/src/lowntfs-3g}"; BIN="${R}/build/out/bin"
-T="${R}/build/teste/finder"; M="${T}/mp"; mkdir -p "${M}"
-UID_=$(id -u); GID_=$(id -g)
+source "$(dirname "$0")/config.sh"
+source "${RAIZ}/scripts/comum-testes.sh"
+requer_produto
 
-cat > "${T}/xt.c" <<'CEOF'
+DRV="${DRV:-${SAIDA}/bin/${NOME}}"; BIN="${SAIDA}/bin"
+TMP="$(pasta_temporaria)"; M="${TMP}/mp"; mkdir -p "${M}"
+PART=""
+encerrar() { umount "${M}" 2> /dev/null; soltar_imagem; limpar_temporaria; }
+trap encerrar EXIT
+
+cc -o "${TMP}/xt" -x c - <<'CEOF' || pular_tudo "setattrlist helper did not compile"
 /* xt crtime <file> <seconds> | xt volname <mount point> <name> : creation date and volume name via setattrlist */
 #include <sys/attr.h>
 #include <unistd.h>
@@ -31,36 +38,67 @@ int main(int c, char **v) {
     return 2;
 }
 CEOF
-cc -o "${T}/xt" "${T}/xt.c" || exit 1
 
-hdiutil create -quiet -size 200m -layout GPTSPUD -partitionType "Microsoft Basic Data" -ov "${T}/f.dmg"
-P="$(hdiutil attach -nomount "${T}/f.dmg" 2>/dev/null | awk '/Microsoft Basic Data/ {print $1}')"
-"${BIN}/mkntfs" -Q -L ROTULO "${P}" > /dev/null 2>&1
+imagem_anexada "${TMP}/f.dmg" 200m ROTULO || pular_tudo "could not create and attach the test image"
 montar() {
-    "${DRV}" "${P}" "${M}" -o "local,uid=${UID_},gid=${GID_},norecover${1:+,$1}" 2>&1 | tail -3; sleep 1
-    mount | grep -q " on ${M} " || { echo "mount failed: aborting (nothing was written outside the volume)"; hdiutil detach -quiet "${P%s*}"; exit 1; }
+    "${DRV}" "${PART}" "${M}" -o "local,uid=$(id -u),gid=$(id -g),norecover${1:+,$1}" > "${TMP}/drv.log" 2>&1; sleep 1
+    montado "${M}" || { falha "mount ($1): $(tail -3 "${TMP}/drv.log")"; return 1; }
 }
-desmontar() { umount "${M}"; sleep 1; }
+desmontar() { umount "${M}" 2> /dev/null || { sleep 2; umount "${M}"; }; sleep 1; }
+flags() { ls -ldO "$1" | awk '{print $5}'; }
 
-echo "==> A: Finder flags"
-montar
-echo x > "${M}/arq"; chflags hidden "${M}/arq"; ls -lO "${M}/arq"
-mkdir "${M}/pasta"; chflags uchg "${M}/pasta"; ls -ldO "${M}/pasta"      # a directory never ends up immutable
-echo y > "${M}/ro"; chflags uchg "${M}/ro"; ls -lO "${M}/ro"; rm -f "${M}/ro" 2>&1 | head -1   # deleting should give a permission error
-stat -f 'creation: %B %SB' "${M}/arq"; "${T}/xt" crtime "${M}/arq" 1000000000; stat -f 'creation after: %B %SB' "${M}/arq"
-desmontar
-"${BIN}/ntfsinfo" -F /arq "${P}" | grep -i "flags\|HIDDEN"
-montar; ls -lO "${M}/arq"; stat -f 'creation after remount: %B' "${M}/arq"
-"${T}/xt" volname "${M}" "NOVO NOME"; desmontar; "${BIN}/ntfslabel" "${P}"
+secao "A. Finder flags, creation date, volume name (patch 0007)"
+montar && {
+    echo x > "${M}/arq"
+    roda "chflags hidden" chflags hidden "${M}/arq"
+    contem "the file shows the hidden flag" "$(flags "${M}/arq")" "hidden"
+    mkdir "${M}/pasta"; chflags uchg "${M}/pasta" 2> /dev/null
+    nao_contem "a folder never ends up immutable" "$(flags "${M}/pasta")" "uchg"
+    echo y > "${M}/ro"
+    roda "chflags uchg on a file" chflags uchg "${M}/ro"
+    contem "the file shows uchg" "$(flags "${M}/ro")" "uchg"
+    rm -f "${M}/ro" 2> /dev/null
+    [ -e "${M}/ro" ] && ok "a uchg (read-only) file cannot be deleted" || falha "a uchg file was deleted"
+    chflags nouchg "${M}/ro" 2> /dev/null
+    roda "setattrlist(ATTR_CMN_CRTIME)" "${TMP}/xt" crtime "${M}/arq" 1000000000
+    igual "creation date reads back" "$(stat -f %B "${M}/arq")" "1000000000"
+    desmontar
+    contem "on disk: HIDDEN attribute" "$("${BIN}/ntfsinfo" -F /arq "${PART}" 2> /dev/null)" "HIDDEN"
+    montar && {
+        contem "hidden survives a remount" "$(flags "${M}/arq")" "hidden"
+        igual "creation date survives a remount" "$(stat -f %B "${M}/arq")" "1000000000"
+        roda "rename the volume (setattrlist ATTR_VOL_NAME)" "${TMP}/xt" volname "${M}" "NOVO NOME"
+        desmontar
+        contem "on disk: new volume label" "$("${BIN}/ntfslabel" "${PART}" 2>&1)" "NOVO NOME"
+    }
+}
 
-echo "==> B: SFM names"
-montar sfmconv
-touch "${M}/a:b?c*.txt" "${M}/fim." "${M}/fim "; ls "${M}"; desmontar
-"${BIN}/ntfsls" "${P}"
-montar sfmconv; ls "${M}"; desmontar
-montar nosfmconv; ls "${M}"; desmontar
-montar windows_names; touch "${M}/a:b" 2>&1 | head -1; desmontar
+secao "B. SFM names (patch 0008)"
+montar sfmconv && {
+    touch "${M}/a:b?c*.txt" "${M}/fim." "${M}/fim "
+    igual "names listed back unchanged" "$(cd "${M}" && ls -1 | grep -E '^(a:b|fim)' | tr '\n' '|')" "a:b?c*.txt|fim |fim.|"
+    desmontar
+    disco="$("${BIN}/ntfsls" "${PART}" 2> /dev/null)"
+    contem "on disk: ':' '?' '*' as U+F022 U+F025 U+F021" "${disco}" "$(u 'abc.txt')"
+    contem "on disk: trailing '.' as U+F029" "${disco}" "$(u 'fim')"
+    contem "on disk: trailing space as U+F028" "${disco}" "$(u 'fim')"
+    montar nosfmconv && {
+        contem "without sfmconv the stored characters show as they are" "$(ls -1 "${M}")" "$(u 'ab')"
+        desmontar
+    }
+    montar windows_names && {
+        recusa "windows_names (no sfmconv) refuses a:b" "Invalid argument" touch "${M}/a:b"
+        desmontar
+    }
+}
 
-echo "==> Tuxera's ntfsck (101 = no error)"
-"${R}/build/rea/bin/ntfsck_2027.0.1_arm64" -s -P "${P}"; echo "ntfsck: $?"
-hdiutil detach -quiet "${P%s*}"
+secao "C. Tuxera's ntfsck on the result (optional)"
+NTFSCK="$(ls "${BUILD}"/rea/bin/ntfsck_* 2> /dev/null | head -1)"
+if [ -n "${NTFSCK}" ]; then
+    "${NTFSCK}" -s -P "${PART}" > "${TMP}/ntfsck.log" 2>&1
+    igual "ntfsck finds no error (exit 101)" "$?" "101"
+else
+    pulou "ntfsck: Tuxera's ntfsck is not in build/rea/bin (private analysis tools, not in the public repository)"
+fi
+
+fim_dos_testes

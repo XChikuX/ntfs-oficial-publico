@@ -51,5 +51,5 @@ ASSINATURA="-"             # "-" = ad-hoc signature (only works on this Mac, wit
 RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")/.." && pwd)"
 TERCEIROS="${RAIZ}/terceiros"
 BUILD="${RAIZ}/build"
-FONTES="${BUILD}/src"
+FONTES="${NTFSOFICIAL_FONTES:-${BUILD}/src}"   # NTFSOFICIAL_FONTES: another folder (scripts/testar-fontes.sh uses a temporary one)
 SAIDA="${BUILD}/out"
