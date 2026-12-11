@@ -19,39 +19,40 @@
 TIPO="ntfsoficial"
 LIMITE_SEGUNDOS=25
 
-# Prints the device of each mounted volume, one per line. The mount line is
+# Reads the mounted volumes with ONE /sbin/mount call and fills DISPOSITIVOS and PONTOS (same index). The line is
 #   /dev/disk4s1 on /Volumes/My Disk (ntfsoficial, local, ...)
-# The mount point can contain a space, so it cannot be split into fields (it was the bug: "/Volumes/My").
-# The device (1st field) never has a space, and diskutil/umount accept a device in place of the mount point.
-listar_dispositivos() {
-    /sbin/mount -t "${TIPO}" | while IFS= read -r linha; do
-        printf '%s\n' "${linha%% on *}"
-    done
-}
-
-# Mount point of a device, only for the log (strips "<dev> on " from the start and " (options)" from the end)
-ponto_de() {
-    local linha
-    linha="$(/sbin/mount -t "${TIPO}" | grep -F -- "$1 on " | head -n 1)"
-    linha="${linha#* on }"
-    printf '%s' "${linha% (*}"
+# The mount point can contain a space, so it cannot be split into fields (it was the bug: "/Volumes/My"): the device is
+# everything before the first " on " (it never has a space; diskutil/umount accept it in place of the mount point), the
+# mount point everything after it up to the last " (". Device and mount point come from the same line: at shutdown each
+# new process is slow (the stall report of 11/12/2026 shows ~0.5 s per /sbin/mount just loading libraries), and the old
+# version ran mount + grep + head again for every volume, about 14 processes per round with two volumes.
+ler_montagens() {
+    local linha resto
+    DISPOSITIVOS=(); PONTOS=()
+    while IFS= read -r linha; do
+        [ -n "${linha}" ] || continue
+        resto="${linha#* on }"
+        DISPOSITIVOS+=("${linha%% on *}")
+        PONTOS+=("${resto% (*}")
+    done < <(/sbin/mount -t "${TIPO}")
 }
 
 # One round: sync, and for each volume tries normal and then forced. Returns 0 if none is left.
 desmontar_rodada() {
-    local dispositivo ponto
+    local i dispositivo ponto
     /bin/sync
-    while IFS= read -r dispositivo; do
-        [ -n "${dispositivo}" ] || continue
-        ponto="$(ponto_de "${dispositivo}")"
+    ler_montagens
+    for ((i = 0; i < ${#DISPOSITIVOS[@]}; i++)); do
+        dispositivo="${DISPOSITIVOS[$i]}"; ponto="${PONTOS[$i]}"
         logger -t "${TIPO}" "shutting down: unmounting ${ponto} (${dispositivo})"
         /usr/sbin/diskutil unmount "${dispositivo}" >/dev/null 2>&1 && continue
         logger -t "${TIPO}" "did not unmount ${ponto} normally, forcing"
         /usr/sbin/diskutil unmount force "${dispositivo}" >/dev/null 2>&1 \
             || /sbin/umount -f "${dispositivo}" >/dev/null 2>&1 \
             || logger -t "${TIPO}" "could not unmount ${ponto} (${dispositivo})"
-    done < <(listar_dispositivos)
-    [ -z "$(listar_dispositivos)" ]
+    done
+    ler_montagens
+    [ "${#DISPOSITIVOS[@]}" -eq 0 ]
 }
 
 # Repeats every 1 s until no volume is left or time runs out. 0 = everything unmounted.

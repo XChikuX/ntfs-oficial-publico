@@ -92,13 +92,12 @@ montar sfmconv && {
     }
 }
 
-secao "C. Tuxera's ntfsck on the result (optional)"
-NTFSCK="$(ls "${BUILD}"/rea/bin/ntfsck_* 2> /dev/null | head -1)"
-if [ -n "${NTFSCK}" ]; then
-    "${NTFSCK}" -s -P "${PART}" > "${TMP}/ntfsck.log" 2>&1
-    igual "ntfsck finds no error (exit 101)" "$?" "101"
-else
-    pulou "ntfsck: Tuxera's ntfsck is not in build/rea/bin (private analysis tools, not in the public repository)"
-fi
+secao "C. Consistency check of the result (Tuxera's ntfsck if it runs here, else ntfsfix -n)"
+VERIFICACAO=0; verificar_volume "${PART}" "${TMP}/verificacao.log" || VERIFICACAO=$?
+case "${VERIFICACAO}" in
+    0) ok "no error (${VERIFICADOR})" ;;
+    1) falha "${VERIFICADOR}: $(tail -5 "${TMP}/verificacao.log" | tr '\n' ' ')" ;;
+    *) pulou "volume not checked: ${VERIFICADOR}" ;;
+esac
 
 fim_dos_testes

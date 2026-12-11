@@ -102,6 +102,39 @@ imagem_anexada() {
 }
 soltar_imagem() { [ -n "${PART:-}" ] && hdiutil detach -quiet "${PART%s*}" 2> /dev/null; PART=""; return 0; }
 
+# ntfsck_tuxera: path of a Tuxera ntfsck in build/rea/bin that runs on this processor, "" if none. Those are private
+# analysis tools (not in the public repository) and may be built for another architecture (ntfsck_*_arm64 on Intel).
+ntfsck_tuxera() {
+    local f
+    for f in "${BUILD}"/rea/bin/ntfsck_*; do
+        [ -x "${f}" ] || continue
+        case " $(lipo -archs "${f}" 2> /dev/null) " in
+            *" $(uname -m) "*) echo "${f}"; return 0 ;;
+        esac
+    done
+    return 0
+}
+# verificar_volume <device or image> <log file>: read-only consistency check of an NTFS volume (unmounted).
+# Tuxera's ntfsck -s -P if one runs here (101 = no error, it would only change the journal), otherwise our
+# ntfsfix -n ("do not write anything"; 0 = no error). Sets VERIFICADOR to the tool used and its success code.
+# Returns 0 = no error, 1 = the tool found a problem (output in the log), 2 = no tool available.
+verificar_volume() {
+    local alvo="$1" log="$2" ck rc=0
+    ck="$(ntfsck_tuxera)"
+    if [ -n "${ck}" ]; then
+        VERIFICADOR="Tuxera's $(basename "${ck}") -s -P (101 = no error)"
+        "${ck}" -s -P "${alvo}" > "${log}" 2>&1 || rc=$?
+        if [ "${rc}" = 101 ]; then return 0; else VERIFICADOR="${VERIFICADOR}, got ${rc}"; return 1; fi
+    fi
+    if [ -x "${SAIDA}/bin/ntfsfix" ]; then
+        VERIFICADOR="ntfsfix -n, read-only (0 = no error)"
+        "${SAIDA}/bin/ntfsfix" -n "${alvo}" > "${log}" 2>&1 || rc=$?
+        if [ "${rc}" = 0 ]; then return 0; else VERIFICADOR="${VERIFICADOR}, got ${rc}"; return 1; fi
+    fi
+    VERIFICADOR="none: no Tuxera ntfsck for $(uname -m) in build/rea/bin and no build/out/bin/ntfsfix"
+    return 2
+}
+
 # fim_dos_testes: summary line and exit status (1 if anything failed)
 fim_dos_testes() {
     echo

@@ -5,6 +5,7 @@
 # 3. writes, ejects and checks the volume
 set -euo pipefail
 source "$(dirname "$0")/config.sh"
+source "${RAIZ}/scripts/comum-testes.sh"   # verificar_volume
 
 T="${BUILD}/teste"; IMG="${T}/auto.dmg"; ROTULO="TESTE OFICIAL"; PONTO="/Volumes/${ROTULO}"
 mkdir -p "${T}"
@@ -43,8 +44,13 @@ diskutil eject "${PART%s*}"
 passo "Checking the volume"
 PART="$(hdiutil attach -nomount "${IMG}" 2>/dev/null | awk '/Microsoft Basic Data/ {print $1}')"
 "${SAIDA}/bin/ntfsls" -R "${PART}" | head -20
-CK=0; "${BUILD}/rea/bin/ntfsck_2027.0.1_arm64" -s -P "${PART}" > "${T}/ntfsck-auto.txt" 2>&1 || CK=$?
-grep -E 'journal|rror|orrupt|Done' "${T}/ntfsck-auto.txt" || true
-echo "ntfsck from Tuxera: code ${CK} (101 = no error, it would only change the journal)"
+# Read-only check: Tuxera's ntfsck if one runs on this processor, otherwise our ntfsfix -n (scripts/comum-testes.sh)
+VERIFICACAO=0; verificar_volume "${PART}" "${T}/verificacao-auto.txt" || VERIFICACAO=$?
 hdiutil detach -quiet "${PART%s*}"
+case "${VERIFICACAO}" in
+    0) echo "OK: volume consistent (${VERIFICADOR})" ;;
+    1) echo "FAILED: the check found a problem (${VERIFICADOR}). Output (${T}/verificacao-auto.txt):"
+       tail -20 "${T}/verificacao-auto.txt"; exit 1 ;;
+    *) echo "WARNING: volume not checked (${VERIFICADOR})" ;;
+esac
 echo; echo "Test finished."
