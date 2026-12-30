@@ -10,6 +10,10 @@
 #   - a folder with names over 255 UTF-8 bytes still lists (finding #1; patch 0009 cuts at a whole character)
 #   - a handle to a deleted folder never reaches the folder that took over its MFT record; it gets "no such file"
 #     (patch 0012; before it, the driver's inode cache served the new folder for the old number)
+#   - a file unlinked while open keeps its data and gets a ghost name until it is closed (patch 0014; before it no
+#     ghost name was created and the MFT record was freed under the open handles)
+#   - the system files ($UpCase, $Bitmap, $Boot, $Extend) refuse writing, truncating and new entries (patch 0014;
+#     before it those checks compared the kernel number, which carries the sequence number, with the record number)
 #   - random operations checked against a reference folder (scripts/estresse.py)
 set -uo pipefail
 source "$(dirname "$0")/config.sh"
@@ -116,6 +120,99 @@ imagem_anexada "${TMP}/e.dmg" 2g ESTRESSE && montar && {
         ok "no divergence"
     else
         falha "estresse.py: $(printf '%s' "${saida}" | tail -5)"
+    fi
+    desmontar
+}
+
+secao "5. A file unlinked while open (patch 0014)"
+soltar_imagem
+imagem_anexada "${TMP}/s.dmg" 300m SISTEMA && montar && {
+    if saida="$(python3 -I - "${M}" <<'EOF'
+import os, sys, time
+m = sys.argv[1]
+p = os.path.join(m, "aberto.txt")
+fd = os.open(p, os.O_RDWR | os.O_CREAT, 0o644)
+os.write(fd, b"AAAA" * 1024)
+os.unlink(p)
+fantasma = [n for n in os.listdir(m) if n.startswith(".ghost")]
+if not fantasma:
+    print("no ghost name in the folder after unlinking an open file"); sys.exit(1)
+try:
+    os.lseek(fd, 4096, os.SEEK_SET)
+    os.write(fd, b"BBBB" * 1024)
+except OSError as e:
+    print("write through the open handle failed: %s (errno %d)" % (e.strerror, e.errno)); sys.exit(1)
+os.lseek(fd, 0, os.SEEK_SET)
+dados = os.read(fd, 8192)
+if dados[:4] != b"AAAA" or dados[4096:4100] != b"BBBB":
+    print("the open file lost its data: starts with %r, at 4096 has %r" % (dados[:4], dados[4096:4100])); sys.exit(1)
+maus = []
+for i in range(40):                             # new files while the handle is still open
+    q = os.path.join(m, "novo%02d.txt" % i)
+    with open(q, "wb") as g:
+        g.write(b"novo-%02d" % i)
+    with open(q, "rb") as g:
+        if g.read() != b"novo-%02d" % i:
+            maus.append(i)
+os.close(fd)
+if maus:
+    print("new files damaged: %s" % maus); sys.exit(1)
+for _ in range(30):                             # the ghost goes away when the last handle is closed
+    if not [n for n in os.listdir(m) if n in fantasma]:
+        break
+    time.sleep(0.1)
+else:
+    print("the ghost name %s is still there after closing the file" % fantasma); sys.exit(1)
+print("ghost name while open, 8192 bytes kept, 40 new files intact, ghost gone on close")
+EOF
+)"; then ok "a file unlinked while open keeps its data (${saida})"
+    else falha "unlinking an open file: ${saida}"
+    fi
+    desmontar
+}
+
+secao "6. The system files refuse writing (patch 0014)"
+montar && {
+    if saida="$(python3 -I - "${M}" <<'EOF'
+import os, sys, errno
+m = sys.argv[1]; maus = []
+def esperado(e, o_que):
+    if e.errno != errno.EPERM:
+        maus.append("%s: %s (errno %d), expected EPERM" % (o_que, e.strerror, e.errno))
+for nome in ("$UpCase", "$Bitmap", "$Boot"):
+    p = os.path.join(m, nome)
+    try:
+        with open(p, "rb") as g:
+            g.read(16)
+    except OSError as e:
+        maus.append("reading %s: %s (errno %d)" % (nome, e.strerror, e.errno)); continue
+    try:
+        fd = os.open(p, os.O_WRONLY)
+    except OSError as e:
+        esperado(e, "opening %s for writing" % nome); continue
+    os.close(fd)
+    maus.append("%s was opened for writing" % nome)
+try:
+    os.truncate(os.path.join(m, "$UpCase"), 0)
+    maus.append("$UpCase was truncated")
+except OSError as e:
+    esperado(e, "truncating $UpCase")
+try:
+    os.mkdir(os.path.join(m, "$Extend", "prova"))
+    os.rmdir(os.path.join(m, "$Extend", "prova"))
+    maus.append("a folder was created inside $Extend")
+except OSError as e:
+    esperado(e, "creating a folder inside $Extend")
+try:
+    os.unlink(os.path.join(m, "$UpCase"))
+    maus.append("$UpCase was unlinked")
+except OSError as e:
+    esperado(e, "unlinking $UpCase")
+print("; ".join(maus) if maus else "read yes; writing, truncating, creating inside $Extend and unlinking refused with EPERM")
+sys.exit(1 if maus else 0)
+EOF
+)"; then ok "the system files refuse writing (${saida})"
+    else falha "system files: ${saida}"
     fi
     desmontar
 }
