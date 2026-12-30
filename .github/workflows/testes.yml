@@ -1,0 +1,34 @@
+# Level 0 of the test suite (docs/testes/COMO-TESTAR.md) on a macOS runner: sources and submodules, every patch
+# applies, scripts parse, C programs compile with -Werror, docs links, app build and unit tests.
+# Levels 1 (fuse-t) and 2 (the kext) need a Mac set up for them and stay manual.
+name: Testes
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  nivel-0:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Submodules (osxfuse keeps kext, fuse and support in nested submodules)
+        run: |
+          git submodule update --init terceiros/ntfs-3g terceiros/osxfuse
+          git -C terceiros/osxfuse submodule update --init kext fuse support
+
+      - name: Level 0
+        run: bash scripts/testar-tudo.sh --nivel 0
+
+      - name: Keep the logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-dos-testes
+          path: build/testes/
+          if-no-files-found: ignore

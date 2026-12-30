@@ -1,0 +1,23 @@
+libfuse: use LT_INIT instead of the obsolete AC_PROG_LIBTOOL
+
+AC_PROG_LIBTOOL is an alias of LT_INIT since libtool 2.2 (m4/libtool.m4: "AU_ALIAS([AC_PROG_LIBTOOL], [LT_INIT])").
+Autoconf warns about it at every build:
+
+    configure.ac:10: warning: The macro 'AC_PROG_LIBTOOL' is obsolete.
+    You should run autoupdate.
+
+This is libfuse's configure.ac, not the kext's; the warning comes from the libfuse build (scripts/compilar-usuario.sh).
+No kext code changes, so the kext's CDHash does not change.
+
+--- a/fuse/configure.ac	2026-12-10 17:40:00
++++ b/fuse/configure.ac	2026-12-10 17:40:00
+@@ -7,7 +7,7 @@
+ AM_INIT_AUTOMAKE([foreign])
+ m4_ifdef([AM_SILENT_RULES], [AM_SILENT_RULES(yes)])
+ AC_CONFIG_HEADERS(include/config.h)
+ 
+-AC_PROG_LIBTOOL
++LT_INIT
+ AC_PROG_CC
+ AC_PROG_MKDIR_P
+ AM_PROG_CC_C_O

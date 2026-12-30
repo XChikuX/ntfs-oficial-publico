@@ -41,7 +41,9 @@ for ARQ in ${ARQUITETURAS_USUARIO}; do
     # osxfuse's makeconf.sh creates an empty config.rpath that the new gettext refuses; its steps, with -fi:
     rodar "${LOG_FUSE}" glibtoolize -c
     rodar "${LOG_FUSE}" autoreconf -fi
-    rodar "${LOG_FUSE}" env CFLAGS="${CFLAGS_BASE} -D_DARWIN_USE_64_BIT_INODE -I${SRC}/osxfuse/common" LDFLAGS="-arch ${ARQ}" \
+    # LT_MULTI_MODULE: libtool's documented switch to skip its -single_module probe, which only prints ld's "-single_module is
+    # obsolete" and concludes "no"; the flag is for shared libraries, and these are static (libtool.m4, lt_cv_apple_cc_single_mod).
+    rodar "${LOG_FUSE}" env LT_MULTI_MODULE=1 CFLAGS="${CFLAGS_BASE} -D_DARWIN_USE_64_BIT_INODE -I${SRC}/osxfuse/common" LDFLAGS="-arch ${ARQ}" \
         ./configure --build="${BUILD_TRIPLA}" --host="${HOST}" --prefix="${PREFIXO}" \
         --disable-dependency-tracking --enable-static --disable-shared --disable-example
     rodar "${LOG_FUSE}" make -j8
@@ -56,7 +58,7 @@ for ARQ in ${ARQUITETURAS_USUARIO}; do
     # (/usr/local/include), which swaps setlocale for libintl_setlocale without linking libintl (and it only
     # exists for x86_64): arm64 did not link (19/10/2026, Hackintosh). On Apple silicon (/opt/homebrew) the header
     # is not found: this way both Macs produce the same binary (0.2.0 uses the system's setlocale).
-    rodar "${LOG_NTFS}" env ac_cv_header_libintl_h=no \
+    rodar "${LOG_NTFS}" env ac_cv_header_libintl_h=no LT_MULTI_MODULE=1 \
         FUSE_MODULE_CFLAGS="-I${PREFIXO}/include/osxfuse/fuse -D_FILE_OFFSET_BITS=64 -D_DARWIN_USE_64_BIT_INODE" \
         FUSE_MODULE_LIBS="${PREFIXO}/lib/libosxfuse.a -liconv" \
         CFLAGS="${CFLAGS_BASE}" LDFLAGS="-arch ${ARQ}" \

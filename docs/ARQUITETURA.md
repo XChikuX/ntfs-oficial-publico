@@ -17,7 +17,7 @@ need a restart").** Rules for any person or AI (Claude, Kiro) who is going to cr
 ## 2. What it is
 
 - Read and write NTFS on macOS, the Tuxera way: **its own FUSE kext + NTFS-3G driver +
-  macOS integration + menu app**. Details in [design/DESIGN_KEXT_PROPRIO.md](design/DESIGN_KEXT_PROPRIO.md).
+  macOS integration + menu app**. Details in `design/DESIGN_KEXT_PROPRIO.md` (private repository).
 - Macs with Apple silicon and Intel Macs (universal package), macOS 14+; the main one is Daniel's Mac (Apple silicon, macOS 27).
   Hackintosh in [`operacao/HACKINTOSH.md`](operacao/HACKINTOSH.md). No server, no account, no telemetry.
 

@@ -1,0 +1,119 @@
+From: NTFS Oficial
+Subject: [PATCH] Fix Xcode 26 warnings in the kext
+
+Xcode 26 marks the kernel min/max macros as deprecated. Use IOMin/IOMax,
+which expand to the same comparison, and make PRODUCT_BUNDLE_IDENTIFIER
+match the identifier already used by MODULE_NAME and Info.plist.
+
+---
+--- a/kext/osxfuse/fuse_ipc.h
++++ b/kext/osxfuse/fuse_ipc.h
+@@ -49,7 +49,7 @@
+             (spc2) = (char *)(fiov)->base + (sizeof(*(spc1))); \
+         } while (0)
+ 
+-#define FU_AT_LEAST(siz) max((size_t)(siz), (size_t)160)
++#define FU_AT_LEAST(siz) IOMax((size_t)(siz), (size_t)160)
+ 
+ struct fuse_ticket;
+ struct fuse_data;
+--- a/kext/osxfuse/fuse_internal.c
++++ b/kext/osxfuse/fuse_internal.c
+@@ -810,7 +810,7 @@
+              */
+             size = 4 * size / 5;
+         }
+-        size = (uint32_t)min(size, data->iosize);
++        size = (uint32_t)IOMin(size, data->iosize);
+ 
+         fuse_read_in_set_fh(&fri, fufh->fh_id);
+         fuse_read_in_set_offset(&fri, uio_offset(uio));
+@@ -1338,7 +1338,7 @@
+ 
+         while (buf_resid(bp) > 0) {
+ 
+-            chunksize = min((size_t)buf_resid(bp), VTOVA(vp)->va_iosize);
++            chunksize = IOMin((size_t)buf_resid(bp), VTOVA(vp)->va_iosize);
+ 
+             fdi.iosize = fuse_read_in_sizeof(DATOI(data));
+ 
+@@ -1427,7 +1427,7 @@
+ 
+         while (left > 0) {
+ 
+-            chunksize = min((size_t)left, VTOVA(vp)->va_iosize);
++            chunksize = IOMin((size_t)left, VTOVA(vp)->va_iosize);
+ 
+             fdi.iosize = fuse_write_in_sizeof(DATOI(data));
+             op = FUSE_WRITE;
+--- a/kext/osxfuse/fuse_internal.h
++++ b/kext/osxfuse/fuse_internal.h
+@@ -392,7 +392,7 @@
+          * an increased probability of kernel panics due to potentially running
+          * out of vm maps when using I/O sizes greater than 16 MiB.
+          */
+-        max_iosize = min(max_iosize, 16 * 1024 * 1024);
++        max_iosize = IOMin(max_iosize, 16 * 1024 * 1024);
+     }
+ 
+     return fuse_round_size(size, FUSE_MIN_IOSIZE, max_iosize);
+--- a/kext/osxfuse/fuse_notify.c
++++ b/kext/osxfuse/fuse_notify.c
+@@ -342,7 +342,7 @@
+         off_t end_off;
+ 
+         if (len > 0) {
+-            end_off = (off_t) min(off + len, ubc_getsize(vp));
++            end_off = (off_t) IOMin(off + len, ubc_getsize(vp));
+         } else {
+             end_off = ubc_getsize(vp);
+         }
+--- a/kext/osxfuse/fuse_vnops.c
++++ b/kext/osxfuse/fuse_vnops.c
+@@ -2846,7 +2846,7 @@
+ 
+             fuse_read_in_set_fh(&fri, fufh->fh_id);
+             fuse_read_in_set_offset(&fri, uio_offset(uio));
+-            fuse_read_in_set_size(&fri, (uint32_t)min((size_t)uio_resid(uio), VTOVA(vp)->va_iosize));
++            fuse_read_in_set_size(&fri, (uint32_t)IOMin((size_t)uio_resid(uio), VTOVA(vp)->va_iosize));
+             fuse_read_in_set_flags(&fri, 0);
+ 
+             err = fdisp_wait_answ(&fdi);
+@@ -2857,7 +2857,7 @@
+ #if M_OSXFUSE_ENABLE_BIG_LOCK
+             fuse_biglock_unlock(data->biglock);
+ #endif
+-            err = uiomove(fdi.answ, (int)min(fuse_read_in_get_size(&fri), fdi.iosize), uio);
++            err = uiomove(fdi.answ, (int)IOMin(fuse_read_in_get_size(&fri), fdi.iosize), uio);
+ #if M_OSXFUSE_ENABLE_BIG_LOCK
+             fuse_biglock_lock(data->biglock);
+ #endif
+@@ -3975,7 +3975,7 @@
+         fdisp_init(&fdi, 0);
+ 
+         while (uio_resid(uio) > 0) {
+-            chunksize = min((size_t)uio_resid(uio), VTOVA(vp)->va_iosize);
++            chunksize = IOMin((size_t)uio_resid(uio), VTOVA(vp)->va_iosize);
+ 
+             fdi.iosize = fuse_write_in_sizeof(DATOI(data)) +
+                          chunksize;
+--- a/kext/osxfuse.xcodeproj/project.pbxproj
++++ b/kext/osxfuse.xcodeproj/project.pbxproj
+@@ -417,7 +417,7 @@
+ 				MODULE_STOP = fuse_stop;
+ 				MODULE_VERSION = "$(OSXFUSE_VERSION)";
+ 				OTHER_CODE_SIGN_FLAGS = "--identifier $(MODULE_NAME)";
+-				PRODUCT_BUNDLE_IDENTIFIER = com.github.osxfuse.osxfuse;
++				PRODUCT_BUNDLE_IDENTIFIER = com.danielmanske.ntfsoficial.filesystems.ntfsoficial;
+ 				PRODUCT_NAME = "$(OSXFUSE_NAME)";
+ 				"VALID_ARCHS[sdk=macosx10.10]" = x86_64;
+ 				"VALID_ARCHS[sdk=macosx10.11]" = x86_64;
+@@ -457,7 +457,7 @@
+ 				MODULE_STOP = fuse_stop;
+ 				MODULE_VERSION = "$(OSXFUSE_VERSION)";
+ 				OTHER_CODE_SIGN_FLAGS = "--identifier $(MODULE_NAME)";
+-				PRODUCT_BUNDLE_IDENTIFIER = com.github.osxfuse.osxfuse;
++				PRODUCT_BUNDLE_IDENTIFIER = com.danielmanske.ntfsoficial.filesystems.ntfsoficial;
+ 				PRODUCT_NAME = "$(OSXFUSE_NAME)";
+ 				SEPARATE_STRIP = YES;
+ 				STRIP_STYLE = "non-global";
