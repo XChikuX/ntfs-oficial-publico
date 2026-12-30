@@ -19,7 +19,9 @@ It also happened with the driver that was installed (block mode, synchronous), t
   in that part; we deduced that it hands out distinct numbers/generations. *Checked with Ghidra on 18/10/2026
   (lookup FUN_10000b240): the number handed out is only the MFT record's, without the sequence; only the generation changes (= sequence
   number). Its solution depends on the kext's ESTALE; ours (0003 + 0004) also changes the number, and the stress
-  test shows that it works. Visible difference: our `st_ino` ends up above 2^48.*
+  test shows that it works. Visible difference: our `st_ino` ends up above 2^48.* 0004 also made five comparisons
+  in the driver compare this number with the plain record number, so they never matched; fixed by
+  `driver/patches/0014` ([2026-12-30_fantasma-e-arquivos-do-sistema.md](2026-12-30_fantasma-e-arquivos-do-sistema.md)).
 
 ## Fix (driver patches)
 

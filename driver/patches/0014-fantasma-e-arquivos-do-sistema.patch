@@ -1,0 +1,102 @@
+lowntfs-3g: compare the record number again where patch 0004 made the kernel number carry the sequence
+
+Since patch 0004 the inode number handed to the kernel is MK_MREF(record, sequence). Five comparisons in
+lowntfs-3g.c still had the plain record number on one side and the kernel number on the other, so they never
+matched. Reported by Daniel Manske (NTFS Oficial), December 2026.
+
+- ntfs_fuse_rm(): the list of open files (of->ino, the kernel number) was compared with "ino", the plain record
+  number that came from the folder index. A file unlinked while open was never found in that list, so no ghost
+  name was created and ntfs_delete() freed the MFT record under the open handles: the file lost its data, and
+  before patch 0012 the handles went on writing into the next file that took the record (26 of 600 new files
+  damaged in his test). With 0012 the handles fail with ENOENT instead, but the data is still lost. The number
+  the kernel holds is now computed from the opened record (NO_FUSE_NI) and compared with of->ino. A handle to a
+  file that no longer exists (the record was reused, so it has a higher sequence number) does not match, which
+  is right: there is nothing left to keep for it.
+- ntfs_fuse_open() and ntfs_fuse_trunc(): "ino < FILE_first_user" refused to open for writing and to truncate
+  the metadata files ($UpCase, $Bitmap, $Boot ...). Their records have a sequence number, so their kernel
+  number is far above FILE_first_user and both checks were dead. They use ni->mft_no, the record actually
+  opened.
+- ntfs_fuse_create() and ntfs_fuse_rm(): "parent == FILE_Extend" refused to create into and to remove from
+  $Extend; same reason. They use MREF(parent), and ntfs_fuse_abrir_ino() (patch 0012) still checks the
+  sequence of the parent right after.
+
+The check that refuses to unlink a metadata file is unchanged: it already used the plain record number from the
+folder index. ntfs_fuse_newlink() has no $Extend check upstream (hard links and rename targets): not touched.
+
+--- a/ntfs-3g/src/lowntfs-3g.c
++++ b/ntfs-3g/src/lowntfs-3g.c
+@@ -1775,7 +1775,8 @@
+ 			if (ctx->dmtime)
+ 				state |= CLOSE_DMTIME;
+ 			/* deny opening metadata files for writing */
+-			if (ino < FILE_first_user)
++			/* ntfsoficial: record number; "ino" carries the sequence (0004) */
++			if (ni->mft_no < FILE_first_user)
+ 				res = -EPERM;
+ 		}
+ 		ntfs_attr_close(na);
+@@ -2107,7 +2108,8 @@
+ 		goto exit;
+ 
+ 	/* deny truncating metadata files */
+-	if (ino < FILE_first_user) {
++	/* ntfsoficial: record number; "ino" carries the sequence (0004) */
++	if (ni->mft_no < FILE_first_user) {
+ 		errno = EPERM;
+ 		goto exit;
+ 	}
+@@ -2601,7 +2603,8 @@
+ 		goto exit;
+ 	}
+ 	/* Deny creating into $Extend */
+-	if (parent == FILE_Extend) {
++	/* ntfsoficial: record number; "parent" carries the sequence (0004) */
++	if (MREF(parent) == FILE_Extend) {
+ 		res = -EPERM;
+ 		goto exit;
+ 	}
+@@ -2934,6 +2937,7 @@
+ 	int ugname_len;
+ 	u64 iref;
+ 	fuse_ino_t ino;
++	fuse_ino_t alvo;
+ 	struct open_file *of;
+ 	char ghostname[GHOSTLTH];
+ #if !KERNELPERMS | (POSIXACLS & !KERNELACLS)
+@@ -2944,7 +2948,8 @@
+ #endif /* defined(__sun) && defined (__SVR4) */
+ 
+ 	/* Deny removing from $Extend */
+-	if (parent == FILE_Extend) {
++	/* ntfsoficial: record number; "parent" carries the sequence (0004) */
++	if (MREF(parent) == FILE_Extend) {
+ 		res = -EPERM;
+ 		goto exit;
+ 	}
+@@ -2978,6 +2983,17 @@
+ 		res = -errno;
+ 		goto exit;
+ 	}
++	/*
++	 * ntfsoficial: the number the kernel holds for this file. Since patch 0004 it
++	 * carries the record's sequence number (NO_FUSE_NI), while "ino" above is the
++	 * plain record number from the folder index: comparing of->ino with it never
++	 * matched, so no ghost name was created and the record was freed under the
++	 * open handles (the file lost its data, and the next file to take the record
++	 * could be written through them). A handle to a file that no longer exists
++	 * (the record was reused, so it has a higher sequence number) still does not
++	 * match: there is nothing left to keep for it.
++	 */
++	alvo = NO_FUSE_NI(ni);
+         
+ #if defined(__sun) && defined (__SVR4)
+ 	/* on Solaris : deny unlinking directories */
+@@ -3035,7 +3051,7 @@
+ 		 * same as required for unlinking.
+ 		 */
+ 	for (of=ctx->open_files; of; of = of->next) {
+-		if ((of->ino == ino) && !(of->state & CLOSE_GHOST)) {
++		if ((of->ino == alvo) && !(of->state & CLOSE_GHOST)) {
+ 			/* file was open, create a ghost in unlink parent */
+ 			ntfs_inode *gni;
+ 			u64 gref;
