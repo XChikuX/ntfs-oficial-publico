@@ -34,7 +34,8 @@ plug in the disk
 | Preferences | `ferramentas/ntfsoficial_util/preferencias.c` | `/Library/Preferences/com.danielmanske.ntfsoficial.plist`, same keys as Tuxera (`EnableAutomaticRecovery` and `EnableSFMConversions` default to 1, like it) |
 | Per-disk control | `ferramentas/ntfsoficial_util/controle.c` | `/.NTFS-Oficial/` or `/.Tuxera-NTFS/` `disable-driver`, `disable-normalization`, `disable-caching` |
 | Log | `ferramentas/ntfsoficial_util/registro.c` | `/usr/bin/log show --predicate 'subsystem == "com.danielmanske.ntfsoficial"'` (in zsh, `log` alone is another command) |
-| Unmount at shutdown | `pacote/desmontar-ao-desligar.sh` + LaunchDaemon `com.danielmanske.ntfsoficial.desmontar` | on SIGTERM: `sync`, unmounts by device (normal, then forced) and repeats for up to 25 s, like `tuxera_ntfs_daemon`; `--agora` tests it without shutting down |
+| Unmount at shutdown | `pacote/desmontar-ao-desligar.sh` + LaunchDaemon `com.danielmanske.ntfsoficial.desmontar` | on SIGTERM: `sync`, unmounts by device (normal, then forced) and repeats for up to 25 s, like `tuxera_ntfs_daemon`; `--agora` tests it without shutting down. Reads device and mount point from one `mount` listing per check (since 11/12/2026: the shutdown-stall report showed each new process taking ~0.5 s to start during shutdown; 7 processes per round with two volumes instead of 13) |
+| Load the kext at startup | same service, `carregar_kext` | at startup runs `load_ntfsoficial` in the background (retries while the kext service is not ready; not with `DisableDriver = 1`); covers a kext injected by OpenCore, which nothing else starts. `--carregar` does it once by hand ([fix of 10/12/2026](../correcoes/2026-12-10_kext-iniciado-por-outro-sem-ajustes.md)) |
 
 ## A disk that Windows left dirty (18/10/2026)
 
@@ -48,7 +49,7 @@ transactions in the `$LogFile` that never reached the metadata. Tuxera replays t
 | 0, but with the chkdsk mark (`VOLUME_IS_DIRTY`) and a clean journal | Windows marked the disk to be checked | mounts read-write, like Tuxera; the mark stays until a chkdsk in Windows |
 | 15 | dirty journal | `ntfsrecover` (replay; ends by writing the journal as clean, version 1.1) → probe must give 0 → mounts read-write |
 | 14, message "hibernated" | Windows hibernated (`hiberfil.sys`) | read-only; never touches the journal |
-| 14, without "hibernated" | journal 2.0, "Metadata kept in Windows cache" (Fast Startup, or a disk pulled from Windows 8+) | **does not run `ntfsrecover`** (since 0.2.3; it refuses without `-k` and `-k` would throw away the Windows cache); mounts read-only, records the reason `cache-windows` and warns: use Restart (not Shut down) in Windows, or `powercfg /h off` and Shut down. Tuxera replays and writes; here it is a different decision ([check of 27/10/2026](../planos/CONFERENCIA_TUXERA_INICIALIZACAO_RAPIDA_2026-10-27.md)) |
+| 14, without "hibernated" | journal 2.0, "Metadata kept in Windows cache" (Fast Startup, or a disk pulled from Windows 8+) | **does not run `ntfsrecover`** (since 0.2.3; it refuses without `-k` and `-k` would throw away the Windows cache); mounts read-only, records the reason `cache-windows` and warns: use Restart (not Shut down) in Windows, or `powercfg /h off` and Shut down. Tuxera replays and writes; here it is a different decision (check of 27/10/2026, `planos/CONFERENCIA_TUXERA_INICIALIZACAO_RAPIDA_2026-10-27.md`, private repository) |
 | replay fails, or `EnableAutomaticRecovery = 0` | — | read-only + notice (reason `sujo` recorded for the app) |
 
 - **Reason file** (`/private/var/tmp/ntfsoficial/<disk>.motivo`, read by the app): `hibernado`, `cache-windows` or

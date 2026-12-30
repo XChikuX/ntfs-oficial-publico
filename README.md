@@ -84,6 +84,16 @@ bash scripts/montar-instalador.sh     # build/out/NTFS-Oficial-<version>.pkg
 
 Needs Xcode. These commands install nothing on the system.
 
+## Test
+
+```bash
+bash scripts/testar-tudo.sh
+```
+
+Runs every test this Mac can run and prints a PASSED / FAILED / SKIPPED table. Level 0 (sources, patches, app) needs
+only the Command Line Tools and also runs in CI. Level 1 checks the driver on fuse-t, and level 2 checks the installed
+product. Guide: [docs/testes/COMO-TESTAR.md](docs/testes/COMO-TESTAR.md).
+
 ## Tested
 
 Tested with 0.2.1 and 0.2.2 on an Apple-silicon Mac (macOS 27) and an Intel Hackintosh (macOS 26.6.2); not yet on AMD,

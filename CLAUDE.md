@@ -12,12 +12,14 @@ kext (a renamed osxfuse 3), the NTFS-3G driver with macOS patches, and a SwiftUI
 | Path | What |
 |---|---|
 | `kext/patches/` | Patches applied to `terceiros/osxfuse` (the kext and its libfuse) |
-| `driver/patches/0001..0011` | Patches applied to `terceiros/ntfs-3g` (paths start with `ntfs-3g/`, apply with `-p1`) |
+| `driver/patches/0001..0013` | Patches applied to `terceiros/ntfs-3g` (paths start with `ntfs-3g/`, apply with `-p1`) |
 | `driver/m4/` | Autoconf macros NTFS-3G needs (copied into `ntfs-3g/m4/`) |
 | `ferramentas/ntfsoficial_util/` | Mount helper in C. `montar.c` builds the driver's mount options |
 | `scripts/` | Build, install and test scripts. Settings in `scripts/config.sh` |
 | `scripts/preparar-fontes.sh` | Copies the submodules to `build/` and applies all patches |
 | `scripts/compilar-usuario.sh` | Builds libfuse (static) + NTFS-3G (`lowntfs-3g`, ntfsprogs) per architecture |
+| `scripts/testar-tudo.sh` | Runs every test this Mac can run (levels 0-2) and prints a PASSED/FAILED/SKIPPED table. Guide: `docs/testes/COMO-TESTAR.md` |
+| `scripts/medir-disco.sh` | CrystalDiskMark-style benchmark (SEQ1M Q8/Q1, RND4K Q32/Q1, read and write) on a mounted volume |
 | `scripts/testar-finder-sfm.sh` | Existing test for patches 0007/0008 (needs the product kext, so NOT for fuse-t) |
 | `app/` | SwiftUI menu-bar app (Swift package) |
 | `pacote/` | Installer package pieces |

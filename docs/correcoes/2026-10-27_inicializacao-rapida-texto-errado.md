@@ -1,7 +1,7 @@
 # Fix: a disk with Windows Fast Startup showed up as "disconnected without ejecting" (27/10/2026)
 
 Version 0.2.3. The kext stays 0.1.2: no approval or restart needed. Full Tuxera comparison:
-[../planos/CONFERENCIA_TUXERA_INICIALIZACAO_RAPIDA_2026-10-27.md](../planos/CONFERENCIA_TUXERA_INICIALIZACAO_RAPIDA_2026-10-27.md).
+`planos/CONFERENCIA_TUXERA_INICIALIZACAO_RAPIDA_2026-10-27.md` (private repository).
 
 ## Symptom
 
@@ -32,7 +32,7 @@ A separate finding: the footer and Settings showed "0.1.1" with the app at 0.2.2
 ## What Tuxera does
 
 It replays the 2.0 journal (its own replay, `ntfs_jnl_play`) and mounts with write access, without warning. Summary, addresses and the arithmetic
-are in the [comparison](../planos/CONFERENCIA_TUXERA_INICIALIZACAO_RAPIDA_2026-10-27.md).
+are in the comparison (`planos/CONFERENCIA_TUXERA_INICIALIZACAO_RAPIDA_2026-10-27.md`, private repository).
 
 **Decision (27/10/2026, the comparison's recommendation, followed in the fix Daniel asked for): here it stays read-only.** With dual boot, Windows resumes with the old metadata and
 may ignore or overwrite what the Mac wrote. The cost of staying read-only is using Restart in Windows.

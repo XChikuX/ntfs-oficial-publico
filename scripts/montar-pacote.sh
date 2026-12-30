@@ -20,6 +20,9 @@ echo "==> Assembling ${PACOTE}"
 rm -rf "${PACOTE}"
 mkdir -p "${PACOTE}/Contents/Extensions" "${R}/Support"
 rsync -a "${KEXT}/" "${PACOTE}/Contents/Extensions/${NOME}.kext/"
+# The kext must be readable by everyone: it can arrive with mode 700 (e.g. copied from the EFI), and an
+# installed package like that is unreadable by non-root (tests and any user-level check fail on it).
+chmod -R a+rX "${PACOTE}/Contents/Extensions/${NOME}.kext"
 cp "${SAIDA}/bin/${NOME}.util" "${R}/${NOME}.util"
 cp "${SAIDA}/bin/${NOME}.util" "${R}/mount_${NOME}"
 cp "${SAIDA}/bin/${NOME}.util" "${R}/newfs_${NOME}"

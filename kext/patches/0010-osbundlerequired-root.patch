@@ -1,0 +1,20 @@
+From: NTFS Oficial
+Subject: [PATCH] Add OSBundleRequired = Root to the kext
+
+Marks the kext as available during early boot (what the property is for;
+it does not make the kext start - the kext has no IOKitPersonalities and
+starts when load_ntfsoficial loads it for the first NTFS mount, which is
+the osxfuse design). OpenCore already injects it into the boot collection
+without the key, so this is an availability/convention change only:
+almost every kext that runs at boot on this system (Lilu, VirtualSMC,
+AMFIPass, AppleALC, ...) ships with OSBundleRequired = Root.
+
+---
+--- a/kext/osxfuse/Info.plist
++++ b/kext/osxfuse/Info.plist
+@@ -58,3 +58,5 @@
+ 	</dict>
++	<key>OSBundleRequired</key>
++	<string>Root</string>
+ </dict>
+ </plist>

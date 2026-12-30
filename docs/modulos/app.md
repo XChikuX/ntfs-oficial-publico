@@ -1,7 +1,7 @@
 # NTFS Oficial app (phase 2)
 
 SwiftUI menu bar app (macOS 14+), with no Dock icon. Design approved in
-[`design/DESIGN_FASE2_APP.md`](../design/DESIGN_FASE2_APP.md). The app **does not touch the driver**: it lists disks, calls actions
+`design/DESIGN_FASE2_APP.md` (private repository). The app **does not touch the driver**: it lists disks, calls actions
 and shows state. Version read from the Info.plist `CFBundleShortVersionString` (since 0.2.3; `Config.versao` in `app/Sources/NTFSOficial/Shared/Config.swift`).
 
 ## Structure (`app/`, Swift package with no external dependencies)

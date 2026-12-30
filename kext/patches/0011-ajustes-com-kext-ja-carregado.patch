@@ -1,0 +1,56 @@
+load_ntfsoficial: apply the admin group and allow_other on every run, not only right after loading the kext
+
+fuse_kext_load() sets both right after it loads the kext (the admin group comes from osxfuse, allow_other=1 from
+patch 0004). When something else had already started the kext (OpenCore injecting it into the boot kernel
+collection, "kmutil load" by hand), load_ntfsoficial went straight to kext_configure and both stayed at 0, so a
+mount the Finder starts as the user failed with EPERM on allow_other. Seen on 10/12/2026 with the kext injected by
+OpenCore and started with kmutil: allow_other = 0, admin_group = 0.
+
+--- a/support/load_osxfuse/main.c
++++ b/support/load_osxfuse/main.c
+@@ -28,6 +28,7 @@
+  */
+ 
+ #include <errno.h>
++#include <grp.h>
+ #include <stdlib.h>
+ #include <string.h>
+ #include <sys/sysctl.h>
+@@ -41,6 +42,28 @@
+     #define OSXFUSE_MACFUSE_MODE_ENV "OSXFUSE_MACFUSE_MODE"
+ #endif
+ 
++/*
++ * ntfsoficial: the settings that fuse_kext_load() makes right after loading the kext: the admin group (osxfuse) and
++ * allow_other=1 (kext patch 0004, without it a mount the Finder starts as the user fails with EPERM). fuse_kext_load()
++ * only runs when this program loads the kext itself, so they stayed at 0 whenever something else had started it:
++ * OpenCore injecting the kext into the boot kernel collection, or a "kmutil load" by hand (10/12/2026). Called on every
++ * run, from kext_configure; this program is setuid root, which writing these sysctls needs.
++ */
++static void
++ntfsoficial_ajustes(void)
++{
++    struct group *admin_group = getgrnam(MACOSX_ADMIN_GROUP_NAME);
++    if (admin_group) {
++        int admin_gid = admin_group->gr_gid;
++        (void)sysctlbyname(OSXFUSE_SYSCTL_TUNABLES_ADMIN, NULL, NULL,
++                           &admin_gid, sizeof(admin_gid));
++    }
++
++    int allow_other = 1;
++    (void)sysctlbyname("vfs.generic." OSXFUSE_NAME ".tunables.allow_other", NULL, NULL,
++                       &allow_other, sizeof(allow_other));
++}
++
+ int
+ main(__unused int argc, __unused const char *argv[])
+ {
+@@ -72,6 +95,8 @@
+     }
+ 
+ kext_configure:
++    ntfsoficial_ajustes();
++
+ #if OSXFUSE_ENABLE_MACFUSE_MODE
+     {
+         char *env_value = getenv(OSXFUSE_MACFUSE_MODE_ENV);
